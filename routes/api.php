@@ -63,6 +63,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/learners/total', [ApiController::class, 'getTotalLearners']);
             Route::get('/get/all/dioceses', [ApiController::class, 'getAllDiocesesSuper']);
             // Route::get('/get/all/provinces', [ApiController::class, 'getAllProvincesSuper']);
+            Route::get('/super-admin/dioceses/schools/learner-statistics',[ApiController::class, 'allDiocesesSchoolLearnerStatistics']);
+
             Route::post('/create/dioceses', [ApiController::class, 'createDioceses']);
             Route::post('/create/province', [ApiController::class, 'createProvince']);
             Route::get('/dioceses', [ApiController::class, 'allDioceses']);
@@ -73,6 +75,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('/dioceses/{id}', [ApiController::class, 'deleteDiocese']);
             Route::get('/dioceses/{id}/schools/count', [ApiController::class, 'getTotalSchoolsDiocese']);
             Route::get('/dioceses/{id}/details', [ApiController::class, 'getDioceseDetails']);
+            Route::get('/super-admin/dioceses/{dioceseId}/schools/learner-statistics', [ApiController::class, 'dioceseSchoolLearnerStatistics']);
 
             Route::get('/get/learners/{id}', [ApiController::class, 'getSingleLearnerSuperAdmin']);
             Route::get('/get/schools/{id}', [ApiController::class, 'getSingleSchoolSuperAdmin']);
@@ -96,6 +99,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/diocesan-admin/schools/filter', [ApiController::class, 'filterSchoolsByStateAndLga']);
             Route::get('/diocesan-admin/schools/filter-by-date', [ApiController::class, 'filterSchoolsByDateForDiocesanAdmin']);
             Route::get('/diocesan-admin/students', [ApiController::class, 'getStudentsUnderDiocese']);
+            Route::get( '/diocesan-admin/schools/learner-statistics',[ApiController::class, 'diocesanSchoolLearnerStatistics']);
+
+
             Route::get('/diocesan-admin/schools', [ApiController::class, 'getSchoolsUnderDiocese']);
             Route::get('/diocese/schools/{schoolId}', [ApiController::class, 'getSchoolInMyDiocese']);
             Route::post('/schools/{schoolId}/update', [ApiController::class, 'updateSchoolByDiocese']);
@@ -116,6 +122,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/schools/update', [ApiController::class, 'updateSchool']);
             Route::get('/school-admin/dashboard', [ApiController::class, 'getSchoolAdminDashboard']);
             Route::post('/create/learners', [ApiController::class, 'createLearners']);
+             Route::post('/school/learners/bulk', [ApiController::class, 'createBulkLearners']);
+            Route::get('/school/learners/statistics', [ApiController::class, 'learnerStatistics']);
             Route::post('/create/terms', [ApiController::class, 'createTerm']);
             Route::get('/school/learners', [ApiController::class, 'getLearnersForSchool']);
             Route::get('/school/terms', [ApiController::class, 'getTermsForSchool']);
@@ -130,7 +138,6 @@ Route::prefix('v1')->group(function () {
             Route::get('/learners/{id}', [ApiController::class, 'getSingleLearner']);
             Route::put('/update/term/{id}', [ApiController::class, 'updateTerm']);
             Route::get('/terms/{id}', [ApiController::class, 'getTermById']);
-            Route::get('/school/learners/statistics', [ApiController::class, 'learnerStatistics']);
         });
 
         // Learners
