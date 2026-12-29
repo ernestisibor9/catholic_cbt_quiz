@@ -10600,7 +10600,7 @@ class ApiController extends Controller
             'rejection_reason' => 'required|string|min:5|max:1000',
         ]);
 
-        // 2. Get the logged-in diocesan admin
+        // 2. Get the logged-in diocesan admin.
         $user = auth()->user();
         $diocese = $user->diocese;
 
