@@ -2398,7 +2398,6 @@ class ApiController extends Controller
      */
 
 
-
     public function getLearnersForSchool(Request $request)
     {
         $user = auth('api')->user();
@@ -2415,14 +2414,17 @@ class ApiController extends Controller
             return response()->json(['message' => 'No school assigned to this admin.'], 422);
         }
 
-        // Base query with eager loading session, term, and user (for login_id)
-        $query = Learner::with(['session', 'term', 'user'])
+        // Base query with eager loading session, term, user, and school
+        $query = Learner::with(['session', 'term', 'user', 'school'])
             ->where('school_id', $user->school_id);
 
         // Filters
         if ($request->filled('student_name')) {
             $name = $request->student_name;
-            $query->whereRaw("CONCAT_WS(' ', surname, first_name, middle_name) LIKE ?", ["%{$name}%"]);
+            $query->whereRaw(
+                "CONCAT_WS(' ', surname, first_name, middle_name) LIKE ?",
+                ["%{$name}%"]
+            );
         }
 
         if ($request->filled('student_email')) {
@@ -2458,13 +2460,36 @@ class ApiController extends Controller
         $learners = $query->orderBy('created_at', 'desc')->get();
 
         if ($learners->isEmpty()) {
-            return response()->json(['message' => 'No learners found under this school.'], 404);
+            return response()->json([
+                'message' => 'No learners found under this school.'
+            ], 404);
         }
 
-        // Append login_id from related user to each learner without removing any other data
+        // Format learner response
         $learners = $learners->map(function ($learner) {
-            $learnerArray = $learner->toArray(); // keep all learner fields
-            $learnerArray['login_id'] = $learner->user ? $learner->user->login_id : null;
+
+            $learnerArray = $learner->toArray();
+
+            // Add login ID
+            $learnerArray['login_id'] = $learner->user
+                ? $learner->user->login_id
+                : null;
+
+            // Add school object
+            $learnerArray['school'] = $learner->school
+                ? [
+                    'id' => $learner->school->id,
+                    'name' => $learner->school->name,
+                ]
+                : null;
+
+            // Add session object
+            $learnerArray['session'] = $learner->session
+                ? [
+                    'name' => $learner->session->name,
+                ]
+                : null;
+
             return $learnerArray;
         });
 
@@ -5734,6 +5759,7 @@ class ApiController extends Controller
      * )
      */
 
+
     public function getAllStudents(Request $request)
     {
         $user = auth('api')->user();
@@ -5751,17 +5777,17 @@ class ApiController extends Controller
         $learners = Learner::query()
             ->join('schools', 'learners.school_id', '=', 'schools.id')
             ->join('dioceses', 'schools.diocese_id', '=', 'dioceses.id')
+            ->leftJoin('users', function ($join) {
+                $join->on('learners.id', '=', 'users.learner_id')
+                    ->where('users.role', '=', 'learner');
+            })
+            ->leftJoin('sessions', 'learners.session_id', '=', 'sessions.id')
             ->select(
                 'learners.*',
-                // School details
-                'schools.id as school_id',
+                'users.login_id',
                 'schools.name as school_name',
-                'schools.email as school_email',
-                'schools.state as school_state',
-                'schools.lga as school_lga',
-                'schools.address as school_address',
-                'schools.contact_number as school_contact_number',
-                'schools.logo as school_logo',
+                'sessions.name as session_name',
+
                 // Diocese details
                 'dioceses.id as diocese_id',
                 'dioceses.name as diocese_name',
@@ -5808,8 +5834,33 @@ class ApiController extends Controller
             ->orderBy('learners.created_at', 'desc')
             ->paginate($perPage);
 
+        // Format learner response
+        $data = collect($learners->items())->map(function ($learner) {
+
+            $learner = (array) $learner;
+
+            // Add school object
+            $learner['school'] = [
+                'id' => $learner['school_id'],
+                'name' => $learner['school_name'],
+            ];
+
+            // Add session object
+            $learner['session'] = $learner['session_name']
+                ? ['name' => $learner['session_name']]
+                : null;
+
+            // Remove temporary fields
+            unset(
+                $learner['school_name'],
+                $learner['session_name']
+            );
+
+            return $learner;
+        });
+
         return response()->json([
-            'data' => $learners->items(),
+            'data' => $data,
             'meta' => [
                 'current_page' => $learners->currentPage(),
                 'last_page' => $learners->lastPage(),
@@ -5818,6 +5869,7 @@ class ApiController extends Controller
             ]
         ], 200);
     }
+
 
 
     /**
@@ -6130,6 +6182,8 @@ class ApiController extends Controller
      * )
      */
 
+
+
     public function getStudentsUnderDiocese(Request $request)
     {
         $user = auth('api')->user();
@@ -6153,8 +6207,18 @@ class ApiController extends Controller
         // Query learners under schools in this diocese
         $query = Learner::query()
             ->join('schools', 'learners.school_id', '=', 'schools.id')
+            ->leftJoin('users', function ($join) {
+                $join->on('learners.id', '=', 'users.learner_id')
+                    ->where('users.role', '=', 'learner');
+            })
+            ->leftJoin('sessions', 'learners.session_id', '=', 'sessions.id')
             ->where('schools.diocese_id', $user->diocese_id)
-            ->select('learners.*');
+            ->select(
+                'learners.*',
+                'users.login_id',
+                'schools.name as school_name',
+                'sessions.name as session_name'
+            );
 
         // Optional filters
         if ($request->filled('school_name')) {
@@ -6181,12 +6245,36 @@ class ApiController extends Controller
             ], 404);
         }
 
+        // Format learner response
+        $learners = $learners->map(function ($learner) {
+
+            $data = $learner->toArray();
+
+            // Add school object
+            $data['school'] = [
+                'id' => $learner->school_id,
+                'name' => $learner->school_name,
+            ];
+
+            // Add session object
+            $data['session'] = $learner->session_name
+                ? ['name' => $learner->session_name]
+                : null;
+
+            // Remove temporary fields
+            unset($data['school_name'], $data['session_name']);
+
+            return $data;
+        });
+
         return response()->json([
             'diocese_id' => $user->diocese_id,
             'total' => $learners->count(),
             'learners' => $learners
         ], 200);
     }
+
+
 
 
     /**
@@ -10191,42 +10279,35 @@ class ApiController extends Controller
             ];
         });
 
-        // 6. Notify education secretaries belonging to the diocese
-        $secretaryEmails = DB::table('education_secretaries')
-            ->where('diocese_id', $result['school']->diocese_id)
-            ->whereNotNull('email')
-            ->where('email', '<>', '')
-            ->pluck('email')
-            ->map(fn($email) => strtolower(trim($email)))
-            ->filter(fn($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
-            ->unique()
-            ->values();
 
-        if ($secretaryEmails->isEmpty()) {
+        // 6. Notify the diocesan administrator
+        $diocesanAdmin = User::where('diocese_id', $result['school']->diocese_id)
+            ->where('role', 'diocesan_admin')
+            ->first();
+
+        if (!$diocesanAdmin || !$diocesanAdmin->email) {
 
             Log::warning(
-                'No education secretary email found for diocese ID: '
+                'No diocesan administrator email found for diocese ID: '
                     . $result['school']->diocese_id
             );
         } else {
 
-            foreach ($secretaryEmails as $email) {
+            try {
+                Mail::to($diocesanAdmin->email)->send(
+                    new SchoolRegistrationNotificationMail($result['school'])
+                );
 
-                try {
-                    Mail::to($email)->send(
-                        new SchoolRegistrationNotificationMail($result['school'])
-                    );
+                Log::info(
+                    'School registration notification sent to diocesan administrator: '
+                        . $diocesanAdmin->email
+                );
+            } catch (\Throwable $e) {
 
-                    Log::info(
-                        'School registration notification sent to ' . $email
-                    );
-                } catch (\Throwable $e) {
-
-                    Log::error(
-                        'School registration notification failed for '
-                            . $email . ': ' . $e->getMessage()
-                    );
-                }
+                Log::error(
+                    'School registration notification failed for '
+                        . $diocesanAdmin->email . ': ' . $e->getMessage()
+                );
             }
         }
 

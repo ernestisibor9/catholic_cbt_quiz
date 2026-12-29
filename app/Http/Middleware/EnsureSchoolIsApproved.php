@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\School;
+use App\Models\Learner;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,16 +14,43 @@ class EnsureSchoolIsApproved
     {
         $user = auth('api')->user();
 
-        // Ensure the school administrator is linked to a school
-        if (!$user || !$user->school_id) {
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        // Get school ID based on the authenticated user's role
+        if ($user->role === 'learner') {
+
+            // Get the learner record
+            $learner = Learner::find($user->learner_id);
+
+            if (!$learner) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Learner account not found.',
+                ], 404);
+            }
+
+            $schoolId = $learner->school_id;
+
+        } else {
+            // School administrator
+            $schoolId = $user->school_id;
+        }
+
+        // Ensure the user is linked to a school
+        if (!$schoolId) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'No school is associated with this account.',
             ], 403);
         }
 
-        // Get the school belonging to the authenticated user
-        $school = School::find($user->school_id);
+        // Get the school
+        $school = School::find($schoolId);
 
         if (!$school) {
             return response()->json([

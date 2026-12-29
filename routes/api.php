@@ -120,9 +120,10 @@ Route::prefix('v1')->group(function () {
             Route::get('/education-secretary-id', [ApiController::class, 'getEducationSecretary']);
 
             // School registration approval
-Route::get('/diocesan-admin/schools/pending',[ApiController::class, 'getPendingSchools']);
-Route::patch('/diocesan-admin/schools/{schoolId}/approve',[ApiController::class, 'approveSchool']);
-Route::patch('/diocesan-admin/schools/{schoolId}/reject',[ApiController::class, 'rejectSchool']);});
+            Route::get('/diocesan-admin/schools/pending', [ApiController::class, 'getPendingSchools']);
+            Route::patch('/diocesan-admin/schools/{schoolId}/approve', [ApiController::class, 'approveSchool']);
+            Route::patch('/diocesan-admin/schools/{schoolId}/reject', [ApiController::class, 'rejectSchool']);
+        });
 
 
         // School Admin
@@ -166,11 +167,19 @@ Route::patch('/diocesan-admin/schools/{schoolId}/reject',[ApiController::class, 
         });
 
 
+
         // Learners
-        Route::middleware(['role:learner'])->group(function () {
+        Route::middleware([
+            'role:learner',
+            'school.approved'
+        ])->group(function () {
+
             Route::get('/user/learner-id', [ApiController::class, 'getAuthenticatedLearnerId']);
+
             Route::get('/learner/profile', [ApiController::class, 'getAuthenticatedLearnerProfile']);
+
             Route::get('/learner/profile/dashboard', [ApiController::class, 'getLearnerProfile']);
+
             Route::post('/learner/logout', [ApiController::class, 'learnerLogout']);
         });
     });
