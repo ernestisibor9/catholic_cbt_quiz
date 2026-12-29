@@ -145,7 +145,6 @@ class ApiController extends Controller
     //     ]);
     // }
 
-
     public function login(Request $request)
     {
         // 1. Validate input
@@ -174,7 +173,12 @@ class ApiController extends Controller
 
         $approvalStatus = $school ? $school->approval_status : null;
 
-        // 5. Set appropriate login message
+        // 5. Get diocese ID based on user role
+        $dioceseId = $user->role === 'diocesan_admin'
+            ? $user->diocese_id
+            : ($school ? $school->diocese_id : null);
+
+        // 6. Set appropriate login message
         $message = 'Login successful';
 
         if ($approvalStatus === 'pending') {
@@ -183,7 +187,7 @@ class ApiController extends Controller
             $message = 'Your school registration has been rejected. Please contact your diocese.';
         }
 
-        // 6. Return response
+        // 7. Return response
         return response()->json([
             'status' => 'success',
             'message' => $message,
@@ -196,6 +200,7 @@ class ApiController extends Controller
                 'email' => $user->email,
                 'role' => $user->role,
                 'school_id' => $user->school_id,
+                'diocese_id' => $dioceseId,
                 'approval_status' => $approvalStatus,
             ]
         ]);
