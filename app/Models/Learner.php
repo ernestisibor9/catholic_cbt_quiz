@@ -54,6 +54,11 @@ class Learner extends Model
         return $this->belongsTo(Term::class);
     }
 
+    public function academicSession()
+    {
+        return $this->belongsTo(Session::class, 'session_id');
+    }
+
     // Learner ➜ User
     public function user()
     {

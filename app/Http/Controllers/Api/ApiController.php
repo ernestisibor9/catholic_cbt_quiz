@@ -2028,33 +2028,60 @@ class ApiController extends Controller
      * )
      */
 
-    public function getSchoolsAndLearnersForDiocese(Request $request)
-    {
-        $user = auth()->user();
+    // public function getSchoolsAndLearnersForDiocese(Request $request)
+    // {
+    //     $user = auth()->user();
 
-        if ($user->role !== 'diocesan_admin') {
-            return response()->json([
-                'message' => 'Unauthorized'
-            ], 403);
-        }
+    //     if ($user->role !== 'diocesan_admin') {
+    //         return response()->json([
+    //             'message' => 'Unauthorized'
+    //         ], 403);
+    //     }
 
-        $perPageSchools = $request->get('per_page_schools', 10); // default 10 schools per page
-        $perPageLearners = $request->get('per_page_learners', 10); // default 10 learners per school
+    //     $perPageSchools = $request->get('per_page_schools', 10); // default 10 schools per page
+    //     $perPageLearners = $request->get('per_page_learners', 10); // default 10 learners per school
 
-        // Get the diocesan schools with paginated learners
-        $schools = School::with([
-            'learners' => function ($query) use ($perPageLearners) {
-                $query->paginate($perPageLearners);
-            }
-        ])
-            ->where('diocese_id', $user->diocese_id)
-            ->paginate($perPageSchools);
+    //     // Get the diocesan schools with paginated learners
+    //     $schools = School::with([
+    //         'learners' => function ($query) use ($perPageLearners) {
+    //             $query->paginate($perPageLearners);
+    //         }
+    //     ])
+    //         ->where('diocese_id', $user->diocese_id)
+    //         ->paginate($perPageSchools);
 
+    //     return response()->json([
+    //         'diocese_id' => $user->diocese_id,
+    //         'schools' => $schools
+    //     ]);
+    // }
+
+
+
+public function getSchoolsAndLearnersForDiocese(Request $request)
+{
+    $user = auth()->user();
+
+    if ($user->role !== 'diocesan_admin') {
         return response()->json([
-            'diocese_id' => $user->diocese_id,
-            'schools' => $schools
-        ]);
+            'message' => 'Unauthorized'
+        ], 403);
     }
+
+    $perPageSchools = $request->get('per_page_schools', 10);
+
+    // Get diocesan schools with learner counts
+    $schools = School::withCount('learners')
+        ->where('diocese_id', $user->diocese_id)
+        ->paginate($perPageSchools);
+
+    return response()->json([
+        'diocese_id' => $user->diocese_id,
+        'schools' => $schools
+    ]);
+}
+
+
 
 
 
@@ -2898,6 +2925,32 @@ class ApiController extends Controller
      *     )
      * )
      */
+    // public function getAuthenticatedLearnerProfile()
+    // {
+    //     $user = auth('api')->user();
+
+    //     if (!$user || $user->role !== 'learner') {
+    //         return response()->json([
+    //             'status' => false,
+    //             'message' => 'Unauthorized',
+    //         ], 401);
+    //     }
+
+    //     $learner = $user->learner; // Relation from User -> Learner
+
+    //     return response()->json([
+    //         'status' => true,
+    //         'learner' => $learner,
+    //         'user' => [
+    //             'id' => $user->id,
+    //             'name' => $user->name,
+    //             'login_id' => $user->login_id,
+    //             'role' => $user->role,
+    //         ],
+    //     ]);
+    // }
+
+
     public function getAuthenticatedLearnerProfile()
     {
         $user = auth('api')->user();
@@ -2909,11 +2962,43 @@ class ApiController extends Controller
             ], 401);
         }
 
-        $learner = $user->learner; // Relation from User -> Learner
+        // Load learner with school, diocese, and session details
+        $learner = Learner::with([
+            'school',
+            'school.diocese',
+            'academicSession',
+        ])->find($user->learner_id);
+
+        if (!$learner) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Learner profile not found.',
+            ], 404);
+        }
+
+        // Convert learner to array
+        $learnerData = $learner->toArray();
+
+        // Add school details
+        $learnerData['school'] = $learner->school ? [
+            'name' => $learner->school->name,
+            'logo' => $learner->school->logo,
+            'address' => $learner->school->address,
+            'contact_number' => $learner->school->contact_number,
+            'subjects_offered' => $learner->school->subjects_offered,
+        ] : null;
+
+        // Add diocese name
+        $learnerData['diocese_name'] = $learner->school?->diocese?->name;
+
+        // Add session details
+        $learnerData['session'] = $learner->academicSession ? [
+            'name' => $learner->academicSession->name,
+        ] : null;
 
         return response()->json([
             'status' => true,
-            'learner' => $learner,
+            'learner' => $learnerData,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -2922,6 +3007,7 @@ class ApiController extends Controller
             ],
         ]);
     }
+
 
 
 
@@ -3055,33 +3141,68 @@ class ApiController extends Controller
      * )
      */
 
-    public function getSchoolInMyDiocese($schoolId)
-    {
-        $user = auth()->user();
+    // public function getSchoolInMyDiocese($schoolId)
+    // {
+    //     $user = auth()->user();
 
-        // Ensure diocesan admin is linked to a diocese
-        if (!$user->diocese_id) {
-            return response()->json([
-                'message' => 'No diocese linked to this account'
-            ], 403);
-        }
+    //     // Ensure diocesan admin is linked to a diocese
+    //     if (!$user->diocese_id) {
+    //         return response()->json([
+    //             'message' => 'No diocese linked to this account'
+    //         ], 403);
+    //     }
 
-        // Fetch school only within this diocese
-        $school = School::with(['learners', 'users'])
-            ->where('id', $schoolId)
-            ->where('diocese_id', $user->diocese_id)
-            ->first();
+    //     // Fetch school only within this diocese
+    //     $school = School::with(['learners', 'users'])
+    //         ->where('id', $schoolId)
+    //         ->where('diocese_id', $user->diocese_id)
+    //         ->first();
 
-        if (!$school) {
-            return response()->json([
-                'message' => 'School not found in your diocese'
-            ], 404);
-        }
+    //     if (!$school) {
+    //         return response()->json([
+    //             'message' => 'School not found in your diocese'
+    //         ], 404);
+    //     }
 
+    //     return response()->json([
+    //         'school' => $school
+    //     ]);
+    // }
+
+
+public function getSchoolInMyDiocese($schoolId)
+{
+    $user = auth()->user();
+
+    // Ensure diocesan admin is linked to a diocese
+    if (!$user->diocese_id) {
         return response()->json([
-            'school' => $school
-        ]);
+            'message' => 'No diocese linked to this account'
+        ], 403);
     }
+
+    // Fetch school only within this diocese
+    // Return only school_admin users
+    $school = School::with([
+        'learners',
+        'users' => function ($query) {
+            $query->where('role', 'school_admin');
+        }
+    ])
+        ->where('id', $schoolId)
+        ->where('diocese_id', $user->diocese_id)
+        ->first();
+
+    if (!$school) {
+        return response()->json([
+            'message' => 'School not found in your diocese'
+        ], 404);
+    }
+
+    return response()->json([
+        'school' => $school
+    ]);
+}
 
 
 
