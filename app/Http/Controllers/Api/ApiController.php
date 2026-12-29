@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Mail\EducationSecretaryMail;
 use App\Mail\SchoolAccountMail;
+use App\Mail\SchoolRegistrationNotificationMail;
 use App\Models\Diocese;
 use App\Models\Province;
 use App\Models\User;
@@ -109,6 +110,42 @@ class ApiController extends Controller
      *     )
      * )
      */
+    // public function login(Request $request)
+    // {
+    //     // 1. Validate input
+    //     $credentials = $request->validate([
+    //         'email' => 'required|email',
+    //         'password' => 'required|string',
+    //     ]);
+
+    //     // 2. Attempt login
+    //     if (!$token = auth('api')->attempt($credentials)) {
+    //         return response()->json([
+    //             'status' => 'error',
+    //             'message' => 'Invalid email or password'
+    //         ], 401);
+    //     }
+
+    //     // 3. Get user details
+    //     $user = auth('api')->user();
+
+    //     // 4. Response
+    //     return response()->json([
+    //         'status' => 'success',
+    //         'message' => 'Login successful',
+    //         'token' => $token,
+    //         'token_type' => 'bearer',
+    //         'expires_in' => auth('api')->factory()->getTTL() * 60, // in seconds
+    //         'user' => [
+    //             'id' => $user->id,
+    //             'name' => $user->name,
+    //             'email' => $user->email,
+    //             'role' => $user->role,
+    //         ]
+    //     ]);
+    // }
+
+
     public function login(Request $request)
     {
         // 1. Validate input
@@ -128,21 +165,42 @@ class ApiController extends Controller
         // 3. Get user details
         $user = auth('api')->user();
 
-        // 4. Response
+        // 4. Get school approval status for school administrators
+        $school = null;
+
+        if ($user->role === 'school_admin' && $user->school_id) {
+            $school = School::find($user->school_id);
+        }
+
+        $approvalStatus = $school ? $school->approval_status : null;
+
+        // 5. Set appropriate login message
+        $message = 'Login successful';
+
+        if ($approvalStatus === 'pending') {
+            $message = 'Login successful. Your school registration is awaiting approval from your diocese.';
+        } elseif ($approvalStatus === 'rejected') {
+            $message = 'Your school registration has been rejected. Please contact your diocese.';
+        }
+
+        // 6. Return response
         return response()->json([
             'status' => 'success',
-            'message' => 'Login successful',
+            'message' => $message,
             'token' => $token,
             'token_type' => 'bearer',
-            'expires_in' => auth('api')->factory()->getTTL() * 60, // in seconds
+            'expires_in' => auth('api')->factory()->getTTL() * 60,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'school_id' => $user->school_id,
+                'approval_status' => $approvalStatus,
             ]
         ]);
     }
+
 
 
 
@@ -894,6 +952,7 @@ class ApiController extends Controller
             'province_id' => $diocese->province_id,
             'state' => $validated['state'],
             'lga' => $validated['lga'],
+            'approval_status' => 'approved',
         ]);
 
         // 5. Default password
@@ -1224,123 +1283,129 @@ class ApiController extends Controller
     //     ], 201);
     // }
 
-public function createLearners(Request $request)
-{
-    $school = auth()->user()->school;
+    public function createLearners(Request $request)
+    {
+        $school = auth()->user()->school;
 
-    if (!$school) {
-        return response()->json([
-            'message' => 'No school linked to this account'
-        ], 403);
-    }
+        if (!$school) {
+            return response()->json([
+                'message' => 'No school linked to this account'
+            ], 403);
+        }
 
-    /* ===========================
+        /* ===========================
      * 1. Validate Request
      * =========================== */
-    $validated = $request->validate([
-        'surname' => 'required|string|max:255',
-        'first_name' => 'required|string|max:255',
-        'middle_name' => 'nullable|string|max:255',
-        'dob' => 'required|date',
-        'religion' => 'nullable|string|max:100',
-        'gender' => 'required|string|in:male,female',
-        'residential_address' => 'nullable|string|max:255',
-        'state_of_origin' => 'nullable|string|max:100',
-        'lga_of_origin' => 'nullable|string|max:100',
-        'previous_class' => 'nullable|string|max:50',
-        'present_class' => 'required|string|max:50',
-        'nin' => 'nullable|string|max:20|unique:learners,nin',
-        'parent_name' => 'nullable|string|max:255',
-        'parent_relationship' => 'nullable|string|max:100',
-        'parent_phone' => 'nullable|string|max:20',
-        'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-    ]);
+        $validated = $request->validate([
+            'surname' => 'required|string|max:255',
+            'first_name' => 'required|string|max:255',
+            'middle_name' => 'nullable|string|max:255',
+            'dob' => 'required|date',
+            'religion' => 'nullable|string|max:100',
+            'gender' => 'required|string|in:male,female',
+            'residential_address' => 'nullable|string|max:255',
+            'state_of_origin' => 'nullable|string|max:100',
+            'lga_of_origin' => 'nullable|string|max:100',
+            'previous_class' => 'nullable|string|max:50',
+            'present_class' => 'required|string|max:50',
+            'nin' => 'nullable|string|max:20|unique:learners,nin',
+            'parent_name' => 'nullable|string|max:255',
+            'parent_relationship' => 'nullable|string|max:100',
+            'parent_phone' => 'nullable|string|max:20',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        ]);
 
-    /* ===========================
+        // Normalize class names to uppercase (keep nullable fields null)
+        $validated['present_class'] = Str::upper($validated['present_class']);
+        $validated['previous_class'] = isset($validated['previous_class'])
+            ? Str::upper($validated['previous_class'])
+            : null;
+
+        /* ===========================
      * 2. Upload Photo (if any)
      * =========================== */
-    if ($request->hasFile('photo')) {
-        $photo = $request->file('photo');
-        $fileName = time() . '_' . Str::random(8) . '.' . $photo->getClientOriginalExtension();
-        $photo->move(public_path('uploads/learners'), $fileName);
-        $validated['photo'] = 'uploads/learners/' . $fileName;
-    }
+        if ($request->hasFile('photo')) {
+            $photo = $request->file('photo');
+            $fileName = time() . '_' . Str::random(8) . '.' . $photo->getClientOriginalExtension();
+            $photo->move(public_path('uploads/learners'), $fileName);
+            $validated['photo'] = 'uploads/learners/' . $fileName;
+        }
 
-    /* ===========================
+        /* ===========================
      * 3. Enforce Active Session & Term (STRICT)
      * =========================== */
-    $activeSession = Session::where('status', 'active')->first();
+        $activeSession = Session::where('status', 'active')->first();
 
-    if (!$activeSession) {
-        return response()->json([
-            'message' => 'Learner registration is closed. No active academic session.'
-        ], 422);
-    }
+        if (!$activeSession) {
+            return response()->json([
+                'message' => 'Learner registration is closed. No active academic session.'
+            ], 422);
+        }
 
-    $activeTerm = Term::where('school_id', $school->id)
-        ->where('status', 'active')
-        ->first();
+        $activeTerm = Term::where('school_id', $school->id)
+            ->where('status', 'active')
+            ->first();
 
-    if (!$activeTerm) {
-        return response()->json([
-            'message' => 'Learner registration is closed. No active term for this school.'
-        ], 422);
-    }
+        if (!$activeTerm) {
+            return response()->json([
+                'message' => 'Learner registration is closed. No active term for this school.'
+            ], 422);
+        }
 
-    $validated['session_id'] = $activeSession->id;
-    $validated['term_id']    = $activeTerm->id;
+        $validated['session_id'] = $activeSession->id;
+        $validated['term_id']    = $activeTerm->id;
 
-    /* ===========================
+        /* ===========================
      * 4. Generate Learner Login ID
      * =========================== */
-    $dioceseCode = strtoupper(substr($school->diocese->name, 0, 3));
-    $schoolCode  = strtoupper(substr($school->name, 0, 3));
+        $dioceseCode = strtoupper(substr($school->diocese->name, 0, 3));
+        $schoolCode  = strtoupper(substr($school->name, 0, 3));
 
-    $lastUser = User::where('school_id', $school->id)
-        ->where('role', 'learner')
-        ->orderByDesc('id')
-        ->first();
+        $lastUser = User::where('school_id', $school->id)
+            ->where('role', 'learner')
+            ->orderByDesc('id')
+            ->first();
 
-    $serial = ($lastUser && $lastUser->login_id)
-        ? intval(substr($lastUser->login_id, -4)) + 1
-        : 1;
+        $serial = ($lastUser && $lastUser->login_id)
+            ? intval(substr($lastUser->login_id, -4)) + 1
+            : 1;
 
-    $loginId = 'CSN/' . $dioceseCode . '/' . $schoolCode . '/' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+        $loginId = 'CSN/' . $dioceseCode . '/' . $schoolCode . '/' . str_pad($serial, 4, '0', STR_PAD_LEFT);
 
-    /* ===========================
+        /* ===========================
      * 5. Create Learner Record
      * =========================== */
-    $learner = $school->learners()->create($validated);
+        $learner = $school->learners()->create($validated);
 
-    /* ===========================
+        /* ===========================
      * 6. Create User Account
      * =========================== */
-    $user = User::create([
-        'name' => trim(
-            $validated['first_name'] . ' ' .
-            ($validated['middle_name'] ?? '') . ' ' .
-            $validated['surname']
-        ),
-        'login_id'  => $loginId,
-        'email'     => null,
-        'password'  => Hash::make('123456'),
-        'role'      => 'learner',
-        'school_id' => $school->id,
-        'learner_id'=> $learner->id,
-    ]);
+        $user = User::create([
+            'name' => trim(
+                $validated['first_name'] . ' ' .
+                    ($validated['middle_name'] ?? '') . ' ' .
+                    $validated['surname']
+            ),
+            'login_id'  => $loginId,
+            'email'     => null,
+            'password'  => Hash::make('123456'),
+            'role'      => 'learner',
+            'school_id' => $school->id,
+            'learner_id' => $learner->id,
+        ]);
 
-    /* ===========================
+        /* ===========================
      * 7. Response
      * =========================== */
-    return response()->json([
-        'message' => 'Learner created successfully',
-        'login_id' => $loginId,
-        'learner' => $learner,
-        'user' => $user,
-        'session' => $activeSession,
-        'term' => $activeTerm
-    ], 201);
-}
+        return response()->json([
+            'message' => 'Learner created successfully',
+            'login_id' => $loginId,
+            'learner' => $learner,
+            'user' => $user,
+            'session' => $activeSession,
+            'term' => $activeTerm
+        ], 201);
+    }
 
 
 
@@ -3640,42 +3705,42 @@ public function createLearners(Request $request)
      * )
      */
 
-public function getDioceseDetails($id)
-{
-    $diocese = Diocese::with([
-        'province',
+    public function getDioceseDetails($id)
+    {
+        $diocese = Diocese::with([
+            'province',
 
-        // Load schools
-        'schools' => function ($schoolQuery) {
-            $schoolQuery->with([
-                // Load learners under each school
-                'learners' => function ($learnerQuery) {
-                    $learnerQuery->with([
-                        'session',
-                        'term',
-                        'user'
-                    ])->orderBy('surname');
-                }
-            ])->orderBy('name');
-        },
+            // Load schools
+            'schools' => function ($schoolQuery) {
+                $schoolQuery->with([
+                    // Load learners under each school
+                    'learners' => function ($learnerQuery) {
+                        $learnerQuery->with([
+                            'session',
+                            'term',
+                            'user'
+                        ])->orderBy('surname');
+                    }
+                ])->orderBy('name');
+            },
 
-        // Education secretaries
-        'educationSecretaries',
+            // Education secretaries
+            'educationSecretaries',
 
-        // Diocese users (e.g. diocesan admins)
-        'users',
-    ])->find($id);
+            // Diocese users (e.g. diocesan admins)
+            'users',
+        ])->find($id);
 
-    if (!$diocese) {
+        if (!$diocese) {
+            return response()->json([
+                'message' => 'Diocese not found'
+            ], 404);
+        }
+
         return response()->json([
-            'message' => 'Diocese not found'
-        ], 404);
+            'data' => $diocese
+        ], 200);
     }
-
-    return response()->json([
-        'data' => $diocese
-    ], 200);
-}
 
 
 
@@ -4029,42 +4094,42 @@ public function getDioceseDetails($id)
      * )
      */
 
-public function getSingleLearnerSuperAdmin($id)
-{
-    // JWT authentication
-    $user = auth('api')->user();
+    public function getSingleLearnerSuperAdmin($id)
+    {
+        // JWT authentication
+        $user = auth('api')->user();
 
-    if (!$user) {
+        if (!$user) {
+            return response()->json([
+                'message' => 'Unauthorized'
+            ], 401);
+        }
+
+        // Role check
+        if ($user->role !== 'super_admin') {
+            return response()->json([
+                'message' => 'Forbidden. Super admin access only.'
+            ], 403);
+        }
+
+        // Fetch learner with ALL related details
+        $learner = Learner::with([
+            'school.diocese',
+            'session',
+            'term',
+            'user'
+        ])->find($id);
+
+        if (!$learner) {
+            return response()->json([
+                'message' => 'Learner not found'
+            ], 404);
+        }
+
         return response()->json([
-            'message' => 'Unauthorized'
-        ], 401);
+            'data' => $learner
+        ], 200);
     }
-
-    // Role check
-    if ($user->role !== 'super_admin') {
-        return response()->json([
-            'message' => 'Forbidden. Super admin access only.'
-        ], 403);
-    }
-
-    // Fetch learner with ALL related details
-    $learner = Learner::with([
-        'school.diocese',
-        'session',
-        'term',
-        'user'
-    ])->find($id);
-
-    if (!$learner) {
-        return response()->json([
-            'message' => 'Learner not found'
-        ], 404);
-    }
-
-    return response()->json([
-        'data' => $learner
-    ], 200);
-}
 
 
     /**
@@ -4143,47 +4208,47 @@ public function getSingleLearnerSuperAdmin($id)
      * )
      */
 
-public function getSingleSchoolSuperAdmin($id)
-{
-    // JWT authentication
-    $user = auth('api')->user();
+    public function getSingleSchoolSuperAdmin($id)
+    {
+        // JWT authentication
+        $user = auth('api')->user();
 
-    if (!$user) {
-        return response()->json([
-            'message' => 'Unauthorized'
-        ], 401);
-    }
-
-    // Role check
-    if ($user->role !== 'super_admin') {
-        return response()->json([
-            'message' => 'Forbidden. Super admin access only.'
-        ], 403);
-    }
-
-    // Fetch school with full relationships
-    $school = School::with([
-        'diocese',
-        'province',
-        'learners' => function ($query) {
-            $query->with([
-                'session',
-                'term',
-                'user'
-            ])->orderBy('surname');
+        if (!$user) {
+            return response()->json([
+                'message' => 'Unauthorized'
+            ], 401);
         }
-    ])->find($id);
 
-    if (!$school) {
+        // Role check
+        if ($user->role !== 'super_admin') {
+            return response()->json([
+                'message' => 'Forbidden. Super admin access only.'
+            ], 403);
+        }
+
+        // Fetch school with full relationships
+        $school = School::with([
+            'diocese',
+            'province',
+            'learners' => function ($query) {
+                $query->with([
+                    'session',
+                    'term',
+                    'user'
+                ])->orderBy('surname');
+            }
+        ])->find($id);
+
+        if (!$school) {
+            return response()->json([
+                'message' => 'School not found'
+            ], 404);
+        }
+
         return response()->json([
-            'message' => 'School not found'
-        ], 404);
+            'data' => $school
+        ], 200);
     }
-
-    return response()->json([
-        'data' => $school
-    ], 200);
-}
 
 
 
@@ -8860,82 +8925,82 @@ public function getSingleSchoolSuperAdmin($id)
      * )
      */
 
-public function allDiocesesSchoolLearnerStatistics(Request $request)
-{
-    // -------------------------------
-    // AUTHENTICATION
-    // -------------------------------
-    $user = auth('api')->user();
+    public function allDiocesesSchoolLearnerStatistics(Request $request)
+    {
+        // -------------------------------
+        // AUTHENTICATION
+        // -------------------------------
+        $user = auth('api')->user();
 
-    if (!$user) {
+        if (!$user) {
+            return response()->json([
+                'message' => 'Unauthorized'
+            ], 401);
+        }
+
+        // -------------------------------
+        // AUTHORIZATION
+        // -------------------------------
+        if ($user->role !== 'super_admin') {
+            return response()->json([
+                'message' => 'Forbidden. Super admin only.'
+            ], 403);
+        }
+
+        // -------------------------------
+        // OVERALL TOTALS (ALL SCHOOLS)
+        // -------------------------------
+        $overallTotals = DB::table('learners')
+            ->select(
+                DB::raw("SUM(CASE WHEN gender = 'male' THEN 1 ELSE 0 END) AS boys"),
+                DB::raw("SUM(CASE WHEN gender = 'female' THEN 1 ELSE 0 END) AS girls"),
+                DB::raw("COUNT(id) AS total_learners")
+            )
+            ->first();
+
+        // -------------------------------
+        // DIOCESES → SCHOOLS STATISTICS
+        // -------------------------------
+        $dioceses = Diocese::query()
+            ->with([
+                'schools' => function ($q) {
+                    $q->leftJoin('learners', 'schools.id', '=', 'learners.school_id')
+                        ->select(
+                            'schools.id',
+                            'schools.diocese_id',
+                            'schools.name',
+                            DB::raw("SUM(CASE WHEN learners.gender = 'male' THEN 1 ELSE 0 END) AS boys"),
+                            DB::raw("SUM(CASE WHEN learners.gender = 'female' THEN 1 ELSE 0 END) AS girls"),
+                            DB::raw("COUNT(learners.id) AS total")
+                        )
+                        ->groupBy(
+                            'schools.id',
+                            'schools.diocese_id',
+                            'schools.name'
+                        );
+                }
+            ])
+            ->get()
+            ->map(function ($diocese) {
+                return [
+                    'diocese_id'   => $diocese->id,
+                    'diocese_name' => $diocese->name,
+                    'schools'      => $diocese->schools
+                ];
+            });
+
+        // -------------------------------
+        // FINAL RESPONSE
+        // -------------------------------
         return response()->json([
-            'message' => 'Unauthorized'
-        ], 401);
+            'overall_statistics' => [
+                'boys'  => (int) ($overallTotals->boys ?? 0),
+                'girls' => (int) ($overallTotals->girls ?? 0),
+                'total' => (int) ($overallTotals->total_learners ?? 0),
+            ],
+            'dioceses' => $dioceses
+        ], 200);
     }
-
-    // -------------------------------
-    // AUTHORIZATION
-    // -------------------------------
-    if ($user->role !== 'super_admin') {
-        return response()->json([
-            'message' => 'Forbidden. Super admin only.'
-        ], 403);
-    }
-
-    // -------------------------------
-    // OVERALL TOTALS (ALL SCHOOLS)
-    // -------------------------------
-    $overallTotals = DB::table('learners')
-        ->select(
-            DB::raw("SUM(CASE WHEN gender = 'male' THEN 1 ELSE 0 END) AS boys"),
-            DB::raw("SUM(CASE WHEN gender = 'female' THEN 1 ELSE 0 END) AS girls"),
-            DB::raw("COUNT(id) AS total_learners")
-        )
-        ->first();
-
-    // -------------------------------
-    // DIOCESES → SCHOOLS STATISTICS
-    // -------------------------------
-    $dioceses = Diocese::query()
-        ->with([
-            'schools' => function ($q) {
-                $q->leftJoin('learners', 'schools.id', '=', 'learners.school_id')
-                    ->select(
-                        'schools.id',
-                        'schools.diocese_id',
-                        'schools.name',
-                        DB::raw("SUM(CASE WHEN learners.gender = 'male' THEN 1 ELSE 0 END) AS boys"),
-                        DB::raw("SUM(CASE WHEN learners.gender = 'female' THEN 1 ELSE 0 END) AS girls"),
-                        DB::raw("COUNT(learners.id) AS total")
-                    )
-                    ->groupBy(
-                        'schools.id',
-                        'schools.diocese_id',
-                        'schools.name'
-                    );
-            }
-        ])
-        ->get()
-        ->map(function ($diocese) {
-            return [
-                'diocese_id'   => $diocese->id,
-                'diocese_name' => $diocese->name,
-                'schools'      => $diocese->schools
-            ];
-        });
-
-    // -------------------------------
-    // FINAL RESPONSE
-    // -------------------------------
-    return response()->json([
-        'overall_statistics' => [
-            'boys'  => (int) ($overallTotals->boys ?? 0),
-            'girls' => (int) ($overallTotals->girls ?? 0),
-            'total' => (int) ($overallTotals->total_learners ?? 0),
-        ],
-        'dioceses' => $dioceses
-    ], 200);
-}
 
 
     /**
@@ -8990,291 +9055,1596 @@ public function allDiocesesSchoolLearnerStatistics(Request $request)
      * )
      */
 
- public function diocesanSchoolLearnerStatistics(Request $request)
-{
-    // -------------------------------
-    // Authenticate user
-    // -------------------------------
-    $user = auth('api')->user();
+    public function diocesanSchoolLearnerStatistics(Request $request)
+    {
+        // -------------------------------
+        // Authenticate user
+        // -------------------------------
+        $user = auth('api')->user();
 
-    if (!$user) {
-        return response()->json(['message' => 'Unauthorized'], 401);
-    }
-
-    // Only diocesan admins
-    if ($user->role !== 'diocesan_admin') {
-        return response()->json(['message' => 'Forbidden. Diocesan admin only.'], 403);
-    }
-
-    if (!$user->diocese_id) {
-        return response()->json(['message' => 'No diocese linked to this account'], 403);
-    }
-
-    $dioceseId = $user->diocese_id;
-
-    // -------------------------------
-    // Per-school statistics
-    // -------------------------------
-    $schools = School::where('schools.diocese_id', $dioceseId)
-        ->leftJoin('learners', 'schools.id', '=', 'learners.school_id')
-        ->select(
-            'schools.id',
-            'schools.name',
-            DB::raw("SUM(CASE WHEN learners.gender = 'male' THEN 1 ELSE 0 END) AS boys"),
-            DB::raw("SUM(CASE WHEN learners.gender = 'female' THEN 1 ELSE 0 END) AS girls"),
-            DB::raw("COUNT(learners.id) AS total")
-        )
-        ->groupBy('schools.id', 'schools.name')
-        ->orderBy('schools.name')
-        ->get();
-
-    // -------------------------------
-    // Overall totals for the diocese
-    // -------------------------------
-    $totals = School::where('schools.diocese_id', $dioceseId)
-        ->leftJoin('learners', 'schools.id', '=', 'learners.school_id')
-        ->select(
-            DB::raw("SUM(CASE WHEN learners.gender = 'male' THEN 1 ELSE 0 END) AS total_boys"),
-            DB::raw("SUM(CASE WHEN learners.gender = 'female' THEN 1 ELSE 0 END) AS total_girls"),
-            DB::raw("COUNT(learners.id) AS total_learners")
-        )
-        ->first();
-
-    // -------------------------------
-    // Return response
-    // -------------------------------
-    return response()->json([
-        'diocese_id' => (int) $dioceseId,
-        'overall_totals' => [
-            'boys'  => (int) ($totals->total_boys ?? 0),
-            'girls' => (int) ($totals->total_girls ?? 0),
-            'total' => (int) ($totals->total_learners ?? 0),
-        ],
-        'schools' => $schools
-    ], 200);
-}
-
-
-
-/**
- * @OA\Post(
- *     path="/api/v1/school/learners/bulk",
- *     tags={"School"},
- *     summary="Bulk register learners",
- *     description="Allows a school admin to register multiple learners at once. Registration is only allowed when an active session and active term exist.",
- *     operationId="createBulkLearners",
- *     security={{"bearerAuth":{}}},
- *
- *     @OA\RequestBody(
- *         required=true,
- *         @OA\JsonContent(
- *             required={"learners"},
- *             @OA\Property(
- *                 property="learners",
- *                 type="array",
- *                 minItems=1,
- *                 @OA\Items(
- *                     required={"surname","first_name","dob","gender","present_class"},
- *                     @OA\Property(property="surname", type="string", example="Adebayo"),
- *                     @OA\Property(property="first_name", type="string", example="Samuel"),
- *                     @OA\Property(property="middle_name", type="string", example="Olu"),
- *                     @OA\Property(property="dob", type="string", format="date", example="2012-05-14"),
- *                     @OA\Property(property="gender", type="string", enum={"male","female"}, example="male"),
- *                     @OA\Property(property="religion", type="string", example="Christianity"),
- *                     @OA\Property(property="residential_address", type="string", example="No 12 School Road"),
- *                     @OA\Property(property="state_of_origin", type="string", example="Lagos"),
- *                     @OA\Property(property="lga_of_origin", type="string", example="Ikeja"),
- *                     @OA\Property(property="previous_class", type="string", example="Primary 6"),
- *                     @OA\Property(property="present_class", type="string", example="JSS1"),
- *                     @OA\Property(property="nin", type="string", example="12345678901"),
- *                     @OA\Property(property="parent_name", type="string", example="Mr Adebayo"),
- *                     @OA\Property(property="parent_relationship", type="string", example="Father"),
- *                     @OA\Property(property="parent_phone", type="string", example="08012345678")
- *                 )
- *             )
- *         )
- *     ),
- *
- *     @OA\Response(
- *         response=201,
- *         description="Bulk learner registration successful",
- *         @OA\JsonContent(
- *             @OA\Property(property="message", type="string", example="Bulk learner registration completed"),
- *             @OA\Property(property="total_created", type="integer", example=2),
- *             @OA\Property(
- *                 property="learners",
- *                 type="array",
- *                 @OA\Items(
- *                     @OA\Property(property="learner_id", type="integer", example=15),
- *                     @OA\Property(property="login_id", type="string", example="CSN/ABU/AVE/0005")
- *                 )
- *             ),
- *             @OA\Property(
- *                 property="session",
- *                 type="object",
- *                 @OA\Property(property="id", type="integer", example=2),
- *                 @OA\Property(property="name", type="string", example="2025/2026"),
- *                 @OA\Property(property="status", type="string", example="active")
- *             ),
- *             @OA\Property(
- *                 property="term",
- *                 type="object",
- *                 @OA\Property(property="id", type="integer", example=3),
- *                 @OA\Property(property="name", type="string", example="First Term"),
- *                 @OA\Property(property="status", type="string", example="active")
- *             )
- *         )
- *     ),
- *
- *     @OA\Response(
- *         response=401,
- *         description="Unauthorized"
- *     ),
- *
- *     @OA\Response(
- *         response=403,
- *         description="No school linked to this account"
- *     ),
- *
- *     @OA\Response(
- *         response=422,
- *         description="Registration closed due to inactive session or term"
- *     ),
- *
- *     @OA\Response(
- *         response=500,
- *         description="Bulk learner registration failed"
- *     )
- * )
- */
-
-public function createBulkLearners(Request $request)
-{
-    $school = auth()->user()->school;
-
-    if (!$school) {
-        return response()->json([
-            'message' => 'No school linked to this account'
-        ], 403);
-    }
-
-    /* ===========================
-     * 1. Validate Bulk Payload
-     * =========================== */
-    $request->validate([
-        'learners' => 'required|array|min:1',
-        'learners.*.surname' => 'required|string|max:255',
-        'learners.*.first_name' => 'required|string|max:255',
-        'learners.*.middle_name' => 'nullable|string|max:255',
-        'learners.*.dob' => 'required|date',
-        'learners.*.religion' => 'nullable|string|max:100',
-        'learners.*.gender' => 'required|in:male,female',
-        'learners.*.residential_address' => 'nullable|string|max:255',
-        'learners.*.state_of_origin' => 'nullable|string|max:100',
-        'learners.*.lga_of_origin' => 'nullable|string|max:100',
-        'learners.*.previous_class' => 'nullable|string|max:50',
-        'learners.*.present_class' => 'required|string|max:50',
-        'learners.*.nin' => 'nullable|string|max:20|distinct|unique:learners,nin',
-        'learners.*.parent_name' => 'nullable|string|max:255',
-        'learners.*.parent_relationship' => 'nullable|string|max:100',
-        'learners.*.parent_phone' => 'nullable|string|max:20',
-    ]);
-
-    /* ===========================
-     * 2. Enforce Active Session & Term
-     * =========================== */
-    $activeSession = Session::where('status', 'active')->first();
-    if (!$activeSession) {
-        return response()->json([
-            'message' => 'Learner registration is closed. No active academic session.'
-        ], 422);
-    }
-
-    $activeTerm = Term::where('school_id', $school->id)
-        ->where('status', 'active')
-        ->first();
-
-    if (!$activeTerm) {
-        return response()->json([
-            'message' => 'Learner registration is closed. No active term for this school.'
-        ], 422);
-    }
-
-    /* ===========================
-     * 3. Prepare Login ID Generator
-     * =========================== */
-    $dioceseCode = strtoupper(substr($school->diocese->name, 0, 3));
-    $schoolCode  = strtoupper(substr($school->name, 0, 3));
-
-    $lastUser = User::where('school_id', $school->id)
-        ->where('role', 'learner')
-        ->orderByDesc('id')
-        ->first();
-
-    $serial = ($lastUser && $lastUser->login_id)
-        ? intval(substr($lastUser->login_id, -4)) + 1
-        : 1;
-
-    $created = [];
-    $failed  = [];
-
-    /* ===========================
-     * 4. Bulk Insert (Transaction)
-     * =========================== */
-    DB::beginTransaction();
-
-    try {
-        foreach ($request->learners as $index => $data) {
-
-            $loginId = 'CSN/' . $dioceseCode . '/' . $schoolCode . '/' .
-                str_pad($serial++, 4, '0', STR_PAD_LEFT);
-
-            $data['session_id'] = $activeSession->id;
-            $data['term_id']    = $activeTerm->id;
-
-            $learner = $school->learners()->create($data);
-
-            $user = User::create([
-                'name' => trim(
-                    $data['first_name'] . ' ' .
-                    ($data['middle_name'] ?? '') . ' ' .
-                    $data['surname']
-                ),
-                'login_id'  => $loginId,
-                'email'     => null,
-                'password'  => Hash::make('123456'),
-                'role'      => 'learner',
-                'school_id' => $school->id,
-                'learner_id'=> $learner->id,
-            ]);
-
-            $created[] = [
-                'learner_id' => $learner->id,
-                'login_id'   => $loginId
-            ];
+        if (!$user) {
+            return response()->json(['message' => 'Unauthorized'], 401);
         }
 
-        DB::commit();
+        // Only diocesan admins
+        if ($user->role !== 'diocesan_admin') {
+            return response()->json(['message' => 'Forbidden. Diocesan admin only.'], 403);
+        }
 
-    } catch (\Throwable $e) {
-        DB::rollBack();
+        if (!$user->diocese_id) {
+            return response()->json(['message' => 'No diocese linked to this account'], 403);
+        }
 
+        $dioceseId = $user->diocese_id;
+
+        // -------------------------------
+        // Per-school statistics
+        // -------------------------------
+        $schools = School::where('schools.diocese_id', $dioceseId)
+            ->leftJoin('learners', 'schools.id', '=', 'learners.school_id')
+            ->select(
+                'schools.id',
+                'schools.name',
+                DB::raw("SUM(CASE WHEN learners.gender = 'male' THEN 1 ELSE 0 END) AS boys"),
+                DB::raw("SUM(CASE WHEN learners.gender = 'female' THEN 1 ELSE 0 END) AS girls"),
+                DB::raw("COUNT(learners.id) AS total")
+            )
+            ->groupBy('schools.id', 'schools.name')
+            ->orderBy('schools.name')
+            ->get();
+
+        // -------------------------------
+        // Overall totals for the diocese
+        // -------------------------------
+        $totals = School::where('schools.diocese_id', $dioceseId)
+            ->leftJoin('learners', 'schools.id', '=', 'learners.school_id')
+            ->select(
+                DB::raw("SUM(CASE WHEN learners.gender = 'male' THEN 1 ELSE 0 END) AS total_boys"),
+                DB::raw("SUM(CASE WHEN learners.gender = 'female' THEN 1 ELSE 0 END) AS total_girls"),
+                DB::raw("COUNT(learners.id) AS total_learners")
+            )
+            ->first();
+
+        // -------------------------------
+        // Return response
+        // -------------------------------
         return response()->json([
-            'message' => 'Bulk learner registration failed',
-            'error' => $e->getMessage()
-        ], 500);
+            'diocese_id' => (int) $dioceseId,
+            'overall_totals' => [
+                'boys'  => (int) ($totals->total_boys ?? 0),
+                'girls' => (int) ($totals->total_girls ?? 0),
+                'total' => (int) ($totals->total_learners ?? 0),
+            ],
+            'schools' => $schools
+        ], 200);
     }
 
-    /* ===========================
+
+
+    /**
+     * @OA\Post(
+     *     path="/api/v1/school/learners/bulk",
+     *     tags={"School"},
+     *     summary="Bulk register learners",
+     *     description="Allows a school admin to register multiple learners at once. Registration is only allowed when an active session and active term exist.",
+     *     operationId="createBulkLearners",
+     *     security={{"bearerAuth":{}}},
+     *
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"learners"},
+     *             @OA\Property(
+     *                 property="learners",
+     *                 type="array",
+     *                 minItems=1,
+     *                 @OA\Items(
+     *                     required={"surname","first_name","dob","gender","present_class"},
+     *                     @OA\Property(property="surname", type="string", example="Adebayo"),
+     *                     @OA\Property(property="first_name", type="string", example="Samuel"),
+     *                     @OA\Property(property="middle_name", type="string", example="Olu"),
+     *                     @OA\Property(property="dob", type="string", format="date", example="2012-05-14"),
+     *                     @OA\Property(property="gender", type="string", enum={"male","female"}, example="male"),
+     *                     @OA\Property(property="religion", type="string", example="Christianity"),
+     *                     @OA\Property(property="residential_address", type="string", example="No 12 School Road"),
+     *                     @OA\Property(property="state_of_origin", type="string", example="Lagos"),
+     *                     @OA\Property(property="lga_of_origin", type="string", example="Ikeja"),
+     *                     @OA\Property(property="previous_class", type="string", example="Primary 6"),
+     *                     @OA\Property(property="present_class", type="string", example="JSS1"),
+     *                     @OA\Property(property="nin", type="string", example="12345678901"),
+     *                     @OA\Property(property="parent_name", type="string", example="Mr Adebayo"),
+     *                     @OA\Property(property="parent_relationship", type="string", example="Father"),
+     *                     @OA\Property(property="parent_phone", type="string", example="08012345678")
+     *                 )
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=201,
+     *         description="Bulk learner registration successful",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="message", type="string", example="Bulk learner registration completed"),
+     *             @OA\Property(property="total_created", type="integer", example=2),
+     *             @OA\Property(
+     *                 property="learners",
+     *                 type="array",
+     *                 @OA\Items(
+     *                     @OA\Property(property="learner_id", type="integer", example=15),
+     *                     @OA\Property(property="login_id", type="string", example="CSN/ABU/AVE/0005")
+     *                 )
+     *             ),
+     *             @OA\Property(
+     *                 property="session",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=2),
+     *                 @OA\Property(property="name", type="string", example="2025/2026"),
+     *                 @OA\Property(property="status", type="string", example="active")
+     *             ),
+     *             @OA\Property(
+     *                 property="term",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=3),
+     *                 @OA\Property(property="name", type="string", example="First Term"),
+     *                 @OA\Property(property="status", type="string", example="active")
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthorized"
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=403,
+     *         description="No school linked to this account"
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=422,
+     *         description="Registration closed due to inactive session or term"
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=500,
+     *         description="Bulk learner registration failed"
+     *     )
+     * )
+     */
+
+    public function createBulkLearners(Request $request)
+    {
+        $school = auth()->user()->school;
+
+        if (!$school) {
+            return response()->json([
+                'message' => 'No school linked to this account'
+            ], 403);
+        }
+
+        /* ===========================
+     * 1. Validate Bulk Payload
+     * =========================== */
+        $validated = $request->validate([
+            'learners' => 'required|array|min:1',
+            'learners.*.surname' => 'required|string|max:255',
+            'learners.*.first_name' => 'required|string|max:255',
+            'learners.*.middle_name' => 'nullable|string|max:255',
+            'learners.*.dob' => 'required|date',
+            'learners.*.religion' => 'nullable|string|max:100',
+            'learners.*.gender' => 'required|in:male,female',
+            'learners.*.residential_address' => 'nullable|string|max:255',
+            'learners.*.state_of_origin' => 'nullable|string|max:100',
+            'learners.*.lga_of_origin' => 'nullable|string|max:100',
+            'learners.*.previous_class' => 'nullable|string|max:50',
+            'learners.*.present_class' => 'required|string|max:50',
+            'learners.*.nin' => 'nullable|string|max:20|distinct|unique:learners,nin',
+            'learners.*.parent_name' => 'nullable|string|max:255',
+            'learners.*.parent_relationship' => 'nullable|string|max:100',
+            'learners.*.parent_phone' => 'nullable|string|max:20',
+        ]);
+
+        /* ===========================
+     * 2. Enforce Active Session & Term
+     * =========================== */
+        $activeSession = Session::where('status', 'active')->first();
+        if (!$activeSession) {
+            return response()->json([
+                'message' => 'Learner registration is closed. No active academic session.'
+            ], 422);
+        }
+
+        $activeTerm = Term::where('school_id', $school->id)
+            ->where('status', 'active')
+            ->first();
+
+        if (!$activeTerm) {
+            return response()->json([
+                'message' => 'Learner registration is closed. No active term for this school.'
+            ], 422);
+        }
+
+        /* ===========================
+     * 3. Prepare Login ID Generator
+     * =========================== */
+        $dioceseCode = strtoupper(substr($school->diocese->name, 0, 3));
+        $schoolCode  = strtoupper(substr($school->name, 0, 3));
+
+        $lastUser = User::where('school_id', $school->id)
+            ->where('role', 'learner')
+            ->orderByDesc('id')
+            ->first();
+
+        $serial = ($lastUser && $lastUser->login_id)
+            ? intval(substr($lastUser->login_id, -4)) + 1
+            : 1;
+
+        $created = [];
+
+        /* ===========================
+     * 4. Bulk Insert (Transaction)
+     * =========================== */
+        DB::beginTransaction();
+
+        try {
+            foreach ($validated['learners'] as $index => $data) {
+                $loginId = 'CSN/' . $dioceseCode . '/' . $schoolCode . '/' .
+                    str_pad($serial++, 4, '0', STR_PAD_LEFT);
+
+                $data['present_class']  = Str::upper(trim($data['present_class']));
+                $data['previous_class'] = !empty($data['previous_class'])
+                    ? Str::upper(trim($data['previous_class']))
+                    : null;
+
+                $data['session_id'] = $activeSession->id;
+                $data['term_id']    = $activeTerm->id;
+
+                $learner = $school->learners()->create($data);
+
+                $user = User::create([
+                    'name' => trim(
+                        $data['first_name'] . ' ' .
+                            ($data['middle_name'] ?? '') . ' ' .
+                            $data['surname']
+                    ),
+                    'login_id'  => $loginId,
+                    'email'     => null,
+                    'password'  => Hash::make('123456'),
+                    'role'      => 'learner',
+                    'school_id' => $school->id,
+                    'learner_id' => $learner->id,
+                ]);
+
+                $created[] = [
+                    'learner_id' => $learner->id,
+                    'login_id'   => $loginId
+                ];
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'message' => 'Bulk learner registration failed',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+
+        /* ===========================
      * 5. Response
      * =========================== */
-    return response()->json([
-        'message' => 'Bulk learner registration completed',
-        'total_created' => count($created),
-        'learners' => $created,
-        'session' => $activeSession,
-        'term' => $activeTerm
-    ], 201);
-}
+        return response()->json([
+            'message' => 'Bulk learner registration completed',
+            'total_created' => count($created),
+            'learners' => $created,
+            'session' => $activeSession,
+            'term' => $activeTerm
+        ], 201);
+    }
 
+
+
+
+    /**
+     * @OA\Get(
+     *     path="/api/v1/get/all/dioceses/form",
+     *     operationId="getAllDiocesesFormDropdown",
+     *     summary="Get all dioceses",
+     *     description="Retrieve a list of all dioceses with their ID, name, province, and state. This endpoint is public and intended for populating the diocese dropdown.",
+     *     tags={"Api"},
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="Dioceses retrieved successfully",
+     *         @OA\JsonContent(
+     *             type="object",
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=true
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Dioceses retrieved successfully."
+     *             ),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="array",
+     *                 @OA\Items(
+     *                     type="object",
+     *                     @OA\Property(property="id", type="integer", example=2),
+     *                     @OA\Property(property="name", type="string", example="Catholic Diocese of Lagos"),
+     *                     @OA\Property(property="province", type="string", nullable=true, example="Lagos Province 2"),
+     *                     @OA\Property(property="state", type="string", nullable=true, example="Lagos")
+     *                 )
+     *             )
+     *         )
+     *     )
+     * )
+     */
+    public function getAllDiocesesFormDropdown(Request $request)
+    {
+        $dioceses = Diocese::query()
+            ->with('province:id,name')
+            ->select([
+                'id',
+                'name',
+                'province_id',
+                'state',
+            ])
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Dioceses retrieved successfully.',
+            'data' => $dioceses->map(function ($diocese) {
+                return [
+                    'id' => $diocese->id,
+                    'name' => $diocese->name,
+                    'province' => $diocese->province?->name,
+                    'state' => $diocese->state,
+                ];
+            }),
+        ], 200);
+    }
+
+
+
+
+
+
+    /**
+     * @OA\Get(
+     *     path="/api/v1/public/statistics",
+     *     summary="Get platform-wide school and learner statistics",
+     *     description="Public endpoint that retrieves the total number of registered schools, total learners, male learners, and female learners across the entire platform. No authentication is required.",
+     *     operationId="publicSchoolLearnerStats",
+     *     tags={"Api"},
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="Platform statistics retrieved successfully",
+     *         @OA\JsonContent(
+     *             type="object",
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=true
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Platform statistics retrieved successfully."
+     *             ),
+     *             @OA\Property(
+     *                 property="overall_totals",
+     *                 type="object",
+     *                 @OA\Property(
+     *                     property="total_schools",
+     *                     type="integer",
+     *                     example=150
+     *                 ),
+     *                 @OA\Property(
+     *                     property="total_learners",
+     *                     type="integer",
+     *                     example=25000
+     *                 ),
+     *                 @OA\Property(
+     *                     property="boys",
+     *                     type="integer",
+     *                     example=13000
+     *                 ),
+     *                 @OA\Property(
+     *                     property="girls",
+     *                     type="integer",
+     *                     example=12000
+     *                 )
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=500,
+     *         description="Internal server error",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Server Error"
+     *             )
+     *         )
+     *     )
+     * )
+     */
+
+
+    public function publicSchoolLearnerStats(Request $request)
+    {
+        // 1. Get total number of schools
+        $totalSchools = School::count();
+
+        // 2. Get overall learner statistics
+        $totals = Learner::query()
+            ->select(
+                DB::raw("COUNT(*) AS total_learners"),
+                DB::raw("SUM(CASE WHEN LOWER(gender) = 'male' THEN 1 ELSE 0 END) AS total_boys"),
+                DB::raw("SUM(CASE WHEN LOWER(gender) = 'female' THEN 1 ELSE 0 END) AS total_girls")
+            )
+            ->first();
+
+        // 3. Return platform-wide statistics
+        return response()->json([
+            'status' => true,
+            'message' => 'Platform statistics retrieved successfully.',
+            'overall_totals' => [
+                'total_schools' => (int) $totalSchools,
+                'total_learners' => (int) ($totals->total_learners ?? 0),
+                'boys' => (int) ($totals->total_boys ?? 0),
+                'girls' => (int) ($totals->total_girls ?? 0),
+            ],
+        ], 200);
+    }
+
+
+
+
+
+    /**
+     * @OA\Get(
+     *     path="/api/v1/public/schools",
+     *     summary="Get public school directory",
+     *     description="Retrieves a paginated list of schools across the platform. Supports searching by school name, diocese name or state, and filtering by province, diocese and class category. No authentication is required.",
+     *     operationId="getPublicSchools",
+     *     tags={"Api"},
+     *
+     *     @OA\Parameter(
+     *         name="search",
+     *         in="query",
+     *         required=false,
+     *         description="Search by school name, diocese name or state",
+     *         @OA\Schema(
+     *             type="string",
+     *             example="AVE MARIA"
+     *         )
+     *     ),
+     *
+     *     @OA\Parameter(
+     *         name="province_id",
+     *         in="query",
+     *         required=false,
+     *         description="Filter schools by province ID",
+     *         @OA\Schema(
+     *             type="integer",
+     *             example=6
+     *         )
+     *     ),
+     *
+     *     @OA\Parameter(
+     *         name="diocese_id",
+     *         in="query",
+     *         required=false,
+     *         description="Filter schools by diocese ID",
+     *         @OA\Schema(
+     *             type="integer",
+     *             example=5
+     *         )
+     *     ),
+     *
+     *     @OA\Parameter(
+     *         name="class_category",
+     *         in="query",
+     *         required=false,
+     *         description="Filter schools by class category",
+     *         @OA\Schema(
+     *             type="string",
+     *             enum={"Nursery", "Primary", "JSS", "SSS"},
+     *             example="Primary"
+     *         )
+     *     ),
+     *
+     *     @OA\Parameter(
+     *         name="per_page",
+     *         in="query",
+     *         required=false,
+     *         description="Number of schools to return per page (minimum 1, maximum 100; default 12)",
+     *         @OA\Schema(
+     *             type="integer",
+     *             minimum=1,
+     *             maximum=100,
+     *             example=12
+     *         )
+     *     ),
+     *
+     *     @OA\Parameter(
+     *         name="page",
+     *         in="query",
+     *         required=false,
+     *         description="Pagination page number",
+     *         @OA\Schema(
+     *             type="integer",
+     *             minimum=1,
+     *             example=1
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="Schools retrieved successfully",
+     *         @OA\JsonContent(
+     *             type="object",
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=true
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Schools retrieved successfully."
+     *             ),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="object",
+     *                 @OA\Property(
+     *                     property="current_page",
+     *                     type="integer",
+     *                     example=1
+     *                 ),
+     *                 @OA\Property(
+     *                     property="data",
+     *                     type="array",
+     *                     @OA\Items(
+     *                         type="object",
+     *                         @OA\Property(property="id", type="integer", example=4),
+     *                         @OA\Property(property="diocese_id", type="integer", example=5),
+     *                         @OA\Property(property="province_id", type="integer", example=6),
+     *                         @OA\Property(property="name", type="string", example="AVE MARIA COLLEGE"),
+     *                         @OA\Property(property="email", type="string", format="email", example="avemaria@test.com"),
+     *                         @OA\Property(property="state", type="string", example="Anambra"),
+     *                         @OA\Property(property="lga", type="string", example="Njikoka"),
+     *                         @OA\Property(property="address", type="string", nullable=true, example="School Road, Njikoka"),
+     *                         @OA\Property(property="contact_number", type="string", nullable=true, example="09088122344"),
+     *                         @OA\Property(property="latitude", type="number", format="float", nullable=true, example=6.5532),
+     *                         @OA\Property(property="longitude", type="number", format="float", nullable=true, example=7.0123),
+     *                         @OA\Property(
+     *                             property="class_categories",
+     *                             type="array",
+     *                             @OA\Items(type="string"),
+     *                             example={"Primary 1", "Primary 2", "JSS1"}
+     *                         ),
+     *                         @OA\Property(
+     *                             property="subjects_offered",
+     *                             type="array",
+     *                             @OA\Items(type="string"),
+     *                             example={"English", "Mathematics", "Basic Science"}
+     *                         ),
+     *                         @OA\Property(property="logo", type="string", nullable=true, example="uploads/school/school-logo.png"),
+     *                         @OA\Property(property="latest_news", type="string", nullable=true, example="School registration is now open."),
+     *                         @OA\Property(
+     *                             property="diocese",
+     *                             type="object",
+     *                             @OA\Property(property="id", type="integer", example=5),
+     *                             @OA\Property(property="name", type="string", example="DIOCESE OF GBOKO")
+     *                         ),
+     *                         @OA\Property(
+     *                             property="province",
+     *                             type="object",
+     *                             @OA\Property(property="id", type="integer", example=6),
+     *                             @OA\Property(property="name", type="string", example="ABUJA ECCLESIASTICAL PROVINCE")
+     *                         )
+     *                     )
+     *                 ),
+     *                 @OA\Property(property="first_page_url", type="string", example="https://example.com/api/v1/public/schools?page=1"),
+     *                 @OA\Property(property="from", type="integer", nullable=true, example=1),
+     *                 @OA\Property(property="last_page", type="integer", example=5),
+     *                 @OA\Property(property="last_page_url", type="string", example="https://example.com/api/v1/public/schools?page=5"),
+     *                 @OA\Property(property="next_page_url", type="string", nullable=true, example="https://example.com/api/v1/public/schools?page=2"),
+     *                 @OA\Property(property="path", type="string", example="https://example.com/api/v1/public/schools"),
+     *                 @OA\Property(property="per_page", type="integer", example=12),
+     *                 @OA\Property(property="prev_page_url", type="string", nullable=true, example=null),
+     *                 @OA\Property(property="to", type="integer", nullable=true, example=12),
+     *                 @OA\Property(property="total", type="integer", example=60)
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=422,
+     *         description="Validation error",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="message", type="string", example="The selected province id is invalid."),
+     *             @OA\Property(
+     *                 property="errors",
+     *                 type="object",
+     *                 example={"province_id": {"The selected province id is invalid."}}
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=500,
+     *         description="Internal server error",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="message", type="string", example="Server Error")
+     *         )
+     *     )
+     * )
+     */
+
+
+    public function getPublicSchools(Request $request)
+    {
+        // 1. Validate query parameters
+        $validated = $request->validate([
+            'search' => 'nullable|string|max:255',
+            'province_id' => 'nullable|integer|exists:provinces,id',
+            'diocese_id' => 'nullable|integer|exists:dioceses,id',
+            'class_category' => 'nullable|string|in:Nursery,Primary,JSS,SSS',
+            'per_page' => 'nullable|integer|min:1|max:100',
+        ]);
+
+        // 2. Start public schools query
+        $query = School::query()
+            ->with([
+                'diocese:id,name',
+                'province:id,name',
+            ]);
+
+        // 3. Search by school name, diocese name or state
+        if (!empty($validated['search'])) {
+            $search = trim($validated['search']);
+
+            $query->where(function ($q) use ($search) {
+                $q->where('schools.name', 'LIKE', "%{$search}%")
+                    ->orWhere('schools.state', 'LIKE', "%{$search}%")
+                    ->orWhereHas('diocese', function ($dioceseQuery) use ($search) {
+                        $dioceseQuery->where('name', 'LIKE', "%{$search}%");
+                    });
+            });
+        }
+
+        // 4. Filter by province
+        if (!empty($validated['province_id'])) {
+            $query->where('schools.province_id', $validated['province_id']);
+        }
+
+        // 5. Filter by diocese
+        if (!empty($validated['diocese_id'])) {
+            $query->where('schools.diocese_id', $validated['diocese_id']);
+        }
+
+        // 6. Filter by class category
+        if (!empty($validated['class_category'])) {
+            $category = $validated['class_category'];
+
+            $patterns = [
+                'Nursery' => ['Nursery%'],
+                'Primary' => ['Primary%'],
+                'JSS' => ['JSS%'],
+                'SSS' => ['SSS%', 'SS%'],
+            ];
+
+            $query->where(function ($q) use ($patterns, $category) {
+                foreach ($patterns[$category] as $pattern) {
+                    $q->orWhereRaw(
+                        "JSON_SEARCH(schools.class_categories, 'one', ?) IS NOT NULL",
+                        [$pattern]
+                    );
+                }
+            });
+        }
+
+        // 7. Paginate results
+        $schools = $query
+            ->select([
+                'id',
+                'diocese_id',
+                'province_id',
+                'name',
+                'email',
+                'state',
+                'lga',
+                'address',
+                'contact_number',
+                'latitude',
+                'longitude',
+                'class_categories',
+                'subjects_offered',
+                'logo',
+                'latest_news',
+            ])
+            ->orderBy('schools.name')
+            ->paginate($validated['per_page'] ?? 12)
+            ->withQueryString();
+
+        // 8. Return response
+        return response()->json([
+            'status' => true,
+            'message' => 'Schools retrieved successfully.',
+            'data' => $schools,
+        ], 200);
+    }
+
+
+
+
+
+
+    /**
+     * @OA\Get(
+     *     path="/api/v1/public/schools/{id}",
+     *     summary="Get public details of a single school",
+     *     description="Retrieves the public profile of a school, including its contact information, location, class categories, subjects offered, latest news, diocese and province details. No authentication is required.",
+     *     operationId="getPublicSingleSchool",
+     *     tags={"Api"},
+     *
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         description="ID of the school",
+     *         @OA\Schema(
+     *             type="integer",
+     *             example=4
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="School retrieved successfully",
+     *         @OA\JsonContent(
+     *             type="object",
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=true
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="School retrieved successfully."
+     *             ),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=4),
+     *                 @OA\Property(property="diocese_id", type="integer", example=5),
+     *                 @OA\Property(property="province_id", type="integer", example=6),
+     *                 @OA\Property(property="name", type="string", example="AVE MARIA COLLEGE"),
+     *                 @OA\Property(property="email", type="string", format="email", example="avemaria@test.com"),
+     *                 @OA\Property(property="state", type="string", example="Anambra"),
+     *                 @OA\Property(property="lga", type="string", example="Njikoka"),
+     *                 @OA\Property(property="address", type="string", nullable=true, example="School Road, Njikoka"),
+     *                 @OA\Property(property="contact_number", type="string", nullable=true, example="09088122344"),
+     *                 @OA\Property(property="latitude", type="number", format="float", nullable=true, example=6.5532),
+     *                 @OA\Property(property="longitude", type="number", format="float", nullable=true, example=7.0123),
+     *                 @OA\Property(
+     *                     property="class_categories",
+     *                     type="array",
+     *                     @OA\Items(type="string"),
+     *                     example={"Primary 1", "Primary 2", "Primary 3", "JSS1"}
+     *                 ),
+     *                 @OA\Property(
+     *                     property="subjects_offered",
+     *                     type="array",
+     *                     @OA\Items(type="string"),
+     *                     example={"English", "Mathematics", "Agricultural Science"}
+     *                 ),
+     *                 @OA\Property(property="logo", type="string", nullable=true, example="uploads/school/school-logo.png"),
+     *                 @OA\Property(property="latest_news", type="string", nullable=true, example="School registration is now open."),
+     *                 @OA\Property(property="created_at", type="string", format="date-time", example="2026-02-17T12:51:19.000000Z"),
+     *
+     *                 @OA\Property(
+     *                     property="diocese",
+     *                     type="object",
+     *                     @OA\Property(property="id", type="integer", example=5),
+     *                     @OA\Property(property="name", type="string", example="DIOCESE OF GBOKO"),
+     *                     @OA\Property(property="province_id", type="integer", example=6),
+     *                     @OA\Property(property="state", type="string", example="FCT"),
+     *                     @OA\Property(property="lga", type="string", example="Municipal Area Council"),
+     *                     @OA\Property(property="address", type="string", nullable=true, example="L. Gboko Crescent Wuse 2"),
+     *                     @OA\Property(property="contact_number", type="string", nullable=true, example="09088122344")
+     *                 ),
+     *
+     *                 @OA\Property(
+     *                     property="province",
+     *                     type="object",
+     *                     @OA\Property(property="id", type="integer", example=6),
+     *                     @OA\Property(property="name", type="string", example="ABUJA ECCLESIASTICAL PROVINCE")
+     *                 )
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=404,
+     *         description="School not found",
+     *         @OA\JsonContent(
+     *             type="object",
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=false
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="School not found."
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=500,
+     *         description="Internal server error",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Server Error"
+     *             )
+     *         )
+     *     )
+     * )
+     */
+
+    public function getPublicSingleSchool($id)
+    {
+        // 1. Fetch school with public relationships
+        $school = School::with([
+            'diocese:id,name,province_id,state,lga,address,contact_number',
+            'province:id,name',
+        ])
+            ->select([
+                'id',
+                'diocese_id',
+                'province_id',
+                'name',
+                'email',
+                'state',
+                'lga',
+                'address',
+                'contact_number',
+                'latitude',
+                'longitude',
+                'class_categories',
+                'subjects_offered',
+                'logo',
+                'latest_news',
+                'created_at',
+            ])
+            ->find($id);
+
+        // 2. Check if school exists
+        if (!$school) {
+            return response()->json([
+                'status' => false,
+                'message' => 'School not found.'
+            ], 404);
+        }
+
+        // 3. Return public school details
+        return response()->json([
+            'status' => true,
+            'message' => 'School retrieved successfully.',
+            'data' => $school
+        ], 200);
+    }
+
+
+
+
+    /**
+     * @OA\Post(
+     *     path="/api/v1/public/schools/register",
+     *     operationId="registerSchool",
+     *     tags={"Api"},
+     *     summary="Register a new school",
+     *     description="Allows a school to register itself and automatically creates a school administrator account. The school name is converted to uppercase. The school account is created with pending approval status and requires approval from the selected diocese before accessing the full platform. No authentication is required.",
+     *
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={
+     *                 "name",
+     *                 "email",
+     *                 "password",
+     *                 "password_confirmation",
+     *                 "province_id",
+     *                 "state",
+     *                 "lga",
+     *                 "diocese_id"
+     *             },
+     *             @OA\Property(
+     *                 property="name",
+     *                 type="string",
+     *                 example="St. Joseph Catholic School",
+     *                 description="School name. Automatically converted to uppercase."
+     *             ),
+     *             @OA\Property(
+     *                 property="email",
+     *                 type="string",
+     *                 format="email",
+     *                 example="stjoseph@school.com",
+     *                 description="School email address. Must not already exist in the schools or users table."
+     *             ),
+     *             @OA\Property(
+     *                 property="password",
+     *                 type="string",
+     *                 format="password",
+     *                 minLength=8,
+     *                 example="SecurePassword123"
+     *             ),
+     *             @OA\Property(
+     *                 property="password_confirmation",
+     *                 type="string",
+     *                 format="password",
+     *                 example="SecurePassword123",
+     *                 description="Must match the password."
+     *             ),
+     *             @OA\Property(
+     *                 property="province_id",
+     *                 type="integer",
+     *                 example=6
+     *             ),
+     *             @OA\Property(
+     *                 property="state",
+     *                 type="string",
+     *                 example="Anambra"
+     *             ),
+     *             @OA\Property(
+     *                 property="lga",
+     *                 type="string",
+     *                 example="Njikoka"
+     *             ),
+     *             @OA\Property(
+     *                 property="diocese_id",
+     *                 type="integer",
+     *                 example=5,
+     *                 description="Must belong to the selected province."
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=201,
+     *         description="School registration submitted successfully. Awaiting diocesan approval.",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=true
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="School registration submitted successfully. Your account is awaiting approval from your diocese."
+     *             ),
+     *             @OA\Property(
+     *                 property="school",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=10),
+     *                 @OA\Property(property="diocese_id", type="integer", example=5),
+     *                 @OA\Property(property="province_id", type="integer", example=6),
+     *                 @OA\Property(property="name", type="string", example="ST. JOSEPH CATHOLIC SCHOOL"),
+     *                 @OA\Property(property="email", type="string", example="stjoseph@school.com"),
+     *                 @OA\Property(property="state", type="string", example="Anambra"),
+     *                 @OA\Property(property="lga", type="string", example="Njikoka"),
+     *                 @OA\Property(
+     *                     property="approval_status",
+     *                     type="string",
+     *                     enum={"pending", "approved", "rejected"},
+     *                     example="pending",
+     *                     description="Newly registered schools are pending diocesan approval."
+     *                 )
+     *             ),
+     *             @OA\Property(
+     *                 property="school_admin",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=25),
+     *                 @OA\Property(property="email", type="string", example="stjoseph@school.com"),
+     *                 @OA\Property(property="role", type="string", example="school_admin")
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=409,
+     *         description="Email address already registered.",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=false
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="This email address is already registered. Please use another email address or log in."
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=422,
+     *         description="Validation error or selected diocese does not belong to the selected province.",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="The selected diocese does not belong to the selected province."
+     *             ),
+     *             @OA\Property(
+     *                 property="errors",
+     *                 type="object",
+     *                 example={
+     *                     "email": {
+     *                         "The email must be a valid email address."
+     *                     }
+     *                 }
+     *             )
+     *         )
+     *     )
+     * )
+     */
+
+    public function registerSchool(Request $request)
+    {
+        // 1. Normalize school name and email
+        if ($request->filled('name')) {
+            $request->merge([
+                'name' => mb_strtoupper(trim($request->name)),
+            ]);
+        }
+
+        if ($request->filled('email')) {
+            $request->merge([
+                'email' => strtolower(trim($request->email)),
+            ]);
+        }
+
+        // 2. Check whether email already exists
+        $emailExists = School::where('email', $request->email)->exists()
+            || User::where('email', $request->email)->exists();
+
+        if ($emailExists) {
+            return response()->json([
+                'status' => false,
+                'message' => 'This email address is already registered. Please use another email address or log in.',
+            ], 409);
+        }
+
+        // 3. Validate registration details
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:schools,name',
+            'email' => 'required|email|max:255',
+            'password' => 'required|string|min:8|confirmed',
+            'province_id' => 'required|integer|exists:provinces,id',
+            'state' => 'required|string|max:255',
+            'lga' => 'required|string|max:255',
+            'diocese_id' => 'required|integer|exists:dioceses,id',
+        ]);
+
+        // 4. Verify diocese belongs to selected province
+        $diocese = Diocese::find($validated['diocese_id']);
+
+        if ((int) $diocese->province_id !== (int) $validated['province_id']) {
+            return response()->json([
+                'status' => false,
+                'message' => 'The selected diocese does not belong to the selected province.',
+            ], 422);
+        }
+
+        // 5. Create school and school administrator account
+        $result = DB::transaction(function () use ($validated) {
+
+            $school = School::create([
+                'diocese_id' => $validated['diocese_id'],
+                'province_id' => $validated['province_id'],
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'state' => $validated['state'],
+                'lga' => $validated['lga'],
+                'approval_status' => 'pending',
+            ]);
+
+            $user = User::create([
+                'name' => $school->name,
+                'email' => $school->email,
+                'password' => Hash::make($validated['password']),
+                'role' => 'school_admin',
+                'school_id' => $school->id,
+            ]);
+
+            return [
+                'school' => $school,
+                'user' => $user,
+            ];
+        });
+
+        // 6. Notify education secretaries belonging to the diocese
+        $secretaryEmails = DB::table('education_secretaries')
+            ->where('diocese_id', $result['school']->diocese_id)
+            ->whereNotNull('email')
+            ->where('email', '<>', '')
+            ->pluck('email')
+            ->map(fn($email) => strtolower(trim($email)))
+            ->filter(fn($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
+            ->unique()
+            ->values();
+
+        if ($secretaryEmails->isEmpty()) {
+
+            Log::warning(
+                'No education secretary email found for diocese ID: '
+                    . $result['school']->diocese_id
+            );
+        } else {
+
+            foreach ($secretaryEmails as $email) {
+
+                try {
+                    Mail::to($email)->send(
+                        new SchoolRegistrationNotificationMail($result['school'])
+                    );
+
+                    Log::info(
+                        'School registration notification sent to ' . $email
+                    );
+                } catch (\Throwable $e) {
+
+                    Log::error(
+                        'School registration notification failed for '
+                            . $email . ': ' . $e->getMessage()
+                    );
+                }
+            }
+        }
+
+        // 7. Return successful response
+        return response()->json([
+            'status' => true,
+            'message' => 'School registration submitted successfully. Your account is awaiting approval from your diocese.',
+            'school' => $result['school'],
+            'school_admin' => [
+                'id' => $result['user']->id,
+                'email' => $result['user']->email,
+                'role' => $result['user']->role,
+            ],
+        ], 201);
+    }
+
+
+
+
+    /**
+     * @OA\Get(
+     *     path="/api/v1/diocesan-admin/schools/pending",
+     *     summary="Get Pending School Registrations",
+     *     description="Retrieve all pending school registrations belonging to the logged-in diocesan admin's diocese. Results are paginated, with 20 schools per page. Requires JWT authentication.",
+     *     tags={"Diocese"},
+     *     security={{"bearerAuth":{}}},
+     *
+     *     @OA\Parameter(
+     *         name="page",
+     *         in="query",
+     *         required=false,
+     *         description="Page number for pagination",
+     *         @OA\Schema(type="integer", default=1, example=1)
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="Pending school registrations retrieved successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="success"),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Pending school registrations retrieved successfully"
+     *             ),
+     *             @OA\Property(
+     *                 property="schools",
+     *                 type="object",
+     *                 @OA\Property(
+     *                     property="current_page",
+     *                     type="integer",
+     *                     example=1
+     *                 ),
+     *                 @OA\Property(
+     *                     property="data",
+     *                     type="array",
+     *                     @OA\Items(
+     *                         type="object",
+     *                         @OA\Property(property="id", type="integer", example=7),
+     *                         @OA\Property(property="diocese_id", type="integer", example=5),
+     *                         @OA\Property(property="province_id", type="integer", example=6),
+     *                         @OA\Property(property="name", type="string", example="ST. GREGORY CATHOLIC SCHOOL"),
+     *                         @OA\Property(property="email", type="string", example="stgregory@school.com"),
+     *                         @OA\Property(property="state", type="string", example="Lagos"),
+     *                         @OA\Property(property="lga", type="string", example="Ikoyi"),
+     *                         @OA\Property(property="approval_status", type="string", enum={"pending"}, example="pending"),
+     *                         @OA\Property(property="rejection_reason", type="string", nullable=true, example=null),
+     *                         @OA\Property(property="reviewed_by", type="integer", nullable=true, example=null),
+     *                         @OA\Property(property="reviewed_at", type="string", format="date-time", nullable=true, example=null),
+     *                         @OA\Property(property="created_at", type="string", format="date-time", example="2026-12-29T05:00:02.000000Z")
+     *                     )
+     *                 ),
+     *                 @OA\Property(property="first_page_url", type="string", example="https://example.com/api/v1/diocesan-admin/schools/pending?page=1"),
+     *                 @OA\Property(property="from", type="integer", example=1),
+     *                 @OA\Property(property="last_page", type="integer", example=1),
+     *                 @OA\Property(property="per_page", type="integer", example=20),
+     *                 @OA\Property(property="to", type="integer", example=1),
+     *                 @OA\Property(property="total", type="integer", example=1)
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=403,
+     *         description="User does not belong to any diocese",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="error"),
+     *             @OA\Property(property="message", type="string", example="Logged-in user does not belong to any diocese")
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated"
+     *     )
+     * )
+     */
+
+    public function getPendingSchools()
+    {
+        // 1. Get the logged-in diocesan admin's diocese
+        $diocese = auth()->user()->diocese;
+
+        if (!$diocese) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Logged-in user does not belong to any diocese'
+            ], 403);
+        }
+
+        // 2. Retrieve pending schools belonging to this diocese
+        $schools = School::where('diocese_id', $diocese->id)
+            ->where('approval_status', 'pending')
+            ->latest()
+            ->paginate(20);
+
+        // 3. Return response
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Pending school registrations retrieved successfully',
+            'schools' => $schools
+        ]);
+    }
+
+
+
+
+    /**
+     * @OA\Patch(
+     *     path="/api/v1/diocesan-admin/schools/{schoolId}/approve",
+     *     summary="Approve School Registration",
+     *     description="Approve a pending school registration belonging to the logged-in diocesan admin's diocese. Records the approving user and approval date. Only pending schools can be approved. Requires JWT authentication.",
+     *     tags={"Diocese"},
+     *     security={{"bearerAuth":{}}},
+     *
+     *     @OA\Parameter(
+     *         name="schoolId",
+     *         in="path",
+     *         required=true,
+     *         description="ID of the school to approve",
+     *         @OA\Schema(type="integer", example=7)
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="School registration approved successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="success"),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="School registration approved successfully"
+     *             ),
+     *             @OA\Property(
+     *                 property="school",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=7),
+     *                 @OA\Property(property="diocese_id", type="integer", example=5),
+     *                 @OA\Property(property="province_id", type="integer", example=6),
+     *                 @OA\Property(property="name", type="string", example="ST. GREGORY CATHOLIC SCHOOL"),
+     *                 @OA\Property(property="email", type="string", example="stgregory@school.com"),
+     *                 @OA\Property(property="state", type="string", example="Lagos"),
+     *                 @OA\Property(property="lga", type="string", example="Ikoyi"),
+     *                 @OA\Property(property="approval_status", type="string", enum={"approved"}, example="approved"),
+     *                 @OA\Property(property="rejection_reason", type="string", nullable=true, example=null),
+     *                 @OA\Property(property="reviewed_by", type="integer", example=3),
+     *                 @OA\Property(property="reviewed_at", type="string", format="date-time", example="2026-12-29T06:30:00.000000Z")
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=403,
+     *         description="User does not belong to any diocese",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="error"),
+     *             @OA\Property(property="message", type="string", example="Logged-in user does not belong to any diocese")
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=404,
+     *         description="School not found in the logged-in admin's diocese",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="error"),
+     *             @OA\Property(property="message", type="string", example="School not found in your diocese")
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=409,
+     *         description="School registration is not pending",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="error"),
+     *             @OA\Property(property="message", type="string", example="Only pending school registrations can be approved"),
+     *             @OA\Property(property="approval_status", type="string", enum={"approved","rejected"}, example="approved")
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated"
+     *     )
+     * )
+     */
+    public function approveSchool($schoolId)
+    {
+        // 1. Get the logged-in diocesan admin
+        $user = auth()->user();
+        $diocese = $user->diocese;
+
+        if (!$diocese) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Logged-in user does not belong to any diocese'
+            ], 403);
+        }
+
+        // 2. Find the school within the admin's diocese
+        $school = School::where('diocese_id', $diocese->id)
+            ->where('id', $schoolId)
+            ->first();
+
+        if (!$school) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'School not found in your diocese'
+            ], 404);
+        }
+
+        // 3. Only pending schools can be approved
+        if ($school->approval_status !== 'pending') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Only pending school registrations can be approved',
+                'approval_status' => $school->approval_status
+            ], 409);
+        }
+
+        // 4. Update approval details
+        $school->update([
+            'approval_status' => 'approved',
+            'rejection_reason' => null,
+            'reviewed_by' => $user->id,
+            'reviewed_at' => now(),
+        ]);
+
+        // 5. Return response
+        return response()->json([
+            'status' => 'success',
+            'message' => 'School registration approved successfully',
+            'school' => $school->fresh()
+        ]);
+    }
+
+
+
+
+    /**
+     * @OA\Patch(
+     *     path="/api/v1/diocesan-admin/schools/{schoolId}/reject",
+     *     summary="Reject School Registration",
+     *     description="Reject a pending school registration belonging to the logged-in diocesan admin's diocese. A rejection reason is required. Records the rejecting user and rejection date. Only pending schools can be rejected. Requires JWT authentication.",
+     *     tags={"Diocese"},
+     *     security={{"bearerAuth":{}}},
+     *
+     *     @OA\Parameter(
+     *         name="schoolId",
+     *         in="path",
+     *         required=true,
+     *         description="ID of the school to reject",
+     *         @OA\Schema(type="integer", example=7)
+     *     ),
+     *
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"rejection_reason"},
+     *             @OA\Property(
+     *                 property="rejection_reason",
+     *                 type="string",
+     *                 minLength=5,
+     *                 maxLength=1000,
+     *                 example="Please provide a valid school address and resubmit your registration."
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="School registration rejected successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="success"),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="School registration rejected successfully"
+     *             ),
+     *             @OA\Property(
+     *                 property="school",
+     *                 type="object",
+     *                 @OA\Property(property="id", type="integer", example=7),
+     *                 @OA\Property(property="diocese_id", type="integer", example=5),
+     *                 @OA\Property(property="province_id", type="integer", example=6),
+     *                 @OA\Property(property="name", type="string", example="ST. GREGORY CATHOLIC SCHOOL"),
+     *                 @OA\Property(property="email", type="string", example="stgregory@school.com"),
+     *                 @OA\Property(property="state", type="string", example="Lagos"),
+     *                 @OA\Property(property="lga", type="string", example="Ikoyi"),
+     *                 @OA\Property(property="approval_status", type="string", enum={"rejected"}, example="rejected"),
+     *                 @OA\Property(
+     *                     property="rejection_reason",
+     *                     type="string",
+     *                     example="Please provide a valid school address and resubmit your registration."
+     *                 ),
+     *                 @OA\Property(property="reviewed_by", type="integer", example=3),
+     *                 @OA\Property(property="reviewed_at", type="string", format="date-time", example="2026-12-29T06:30:00.000000Z")
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=403,
+     *         description="User does not belong to any diocese",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="error"),
+     *             @OA\Property(property="message", type="string", example="Logged-in user does not belong to any diocese")
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=404,
+     *         description="School not found in the logged-in admin's diocese",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="error"),
+     *             @OA\Property(property="message", type="string", example="School not found in your diocese")
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=409,
+     *         description="School registration is not pending",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="status", type="string", example="error"),
+     *             @OA\Property(property="message", type="string", example="Only pending school registrations can be rejected"),
+     *             @OA\Property(property="approval_status", type="string", enum={"approved","rejected"}, example="rejected")
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=422,
+     *         description="Validation error - rejection reason is required and must be between 5 and 1000 characters",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="message", type="string", example="The rejection reason field is required."),
+     *             @OA\Property(
+     *                 property="errors",
+     *                 type="object",
+     *                 @OA\Property(
+     *                     property="rejection_reason",
+     *                     type="array",
+     *                     @OA\Items(type="string", example="The rejection reason field is required.")
+     *                 )
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated"
+     *     )
+     * )
+     */
+    public function rejectSchool(Request $request, $schoolId)
+    {
+        // 1. Validate rejection reason
+        $validated = $request->validate([
+            'rejection_reason' => 'required|string|min:5|max:1000',
+        ]);
+
+        // 2. Get the logged-in diocesan admin
+        $user = auth()->user();
+        $diocese = $user->diocese;
+
+        if (!$diocese) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Logged-in user does not belong to any diocese'
+            ], 403);
+        }
+
+        // 3. Find the school within the admin's diocese
+        $school = School::where('diocese_id', $diocese->id)
+            ->where('id', $schoolId)
+            ->first();
+
+        if (!$school) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'School not found in your diocese'
+            ], 404);
+        }
+
+        // 4. Only pending schools can be rejected
+        if ($school->approval_status !== 'pending') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Only pending school registrations can be rejected',
+                'approval_status' => $school->approval_status
+            ], 409);
+        }
+
+        // 5. Update rejection details
+        $school->update([
+            'approval_status' => 'rejected',
+            'rejection_reason' => $validated['rejection_reason'],
+            'reviewed_by' => $user->id,
+            'reviewed_at' => now(),
+        ]);
+
+        // 6. Return response
+        return response()->json([
+            'status' => 'success',
+            'message' => 'School registration rejected successfully',
+            'school' => $school->fresh()
+        ]);
+    }
 }

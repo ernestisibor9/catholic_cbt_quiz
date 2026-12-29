@@ -34,6 +34,11 @@ Route::prefix('v1')->group(function () {
     Route::post('/forgot-password', [ApiController::class, 'forgotPassword']);
     Route::post('/resend', [ApiController::class, 'resend']);
     Route::post('/learner/login', [ApiController::class, 'learnerLogin']);
+    Route::get('/get/all/dioceses/form', [ApiController::class, 'getAllDiocesesFormDropdown']);
+    Route::get('/public/statistics', [ApiController::class, 'publicSchoolLearnerStats']);
+    Route::get('/public/schools', [ApiController::class, 'getPublicSchools']);
+    Route::get('/public/schools/{id}', [ApiController::class, 'getPublicSingleSchool']);
+    Route::post('/public/schools/register', [ApiController::class, 'registerSchool']);
 
     // Protected routes
     Route::middleware(['auth:api', 'throttle:60,1'])->group(function () {
@@ -63,7 +68,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/learners/total', [ApiController::class, 'getTotalLearners']);
             Route::get('/get/all/dioceses', [ApiController::class, 'getAllDiocesesSuper']);
             // Route::get('/get/all/provinces', [ApiController::class, 'getAllProvincesSuper']);
-            Route::get('/super-admin/dioceses/schools/learner-statistics',[ApiController::class, 'allDiocesesSchoolLearnerStatistics']);
+            Route::get('/super-admin/dioceses/schools/learner-statistics', [ApiController::class, 'allDiocesesSchoolLearnerStatistics']);
 
             Route::post('/create/dioceses', [ApiController::class, 'createDioceses']);
             Route::post('/create/province', [ApiController::class, 'createProvince']);
@@ -99,7 +104,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/diocesan-admin/schools/filter', [ApiController::class, 'filterSchoolsByStateAndLga']);
             Route::get('/diocesan-admin/schools/filter-by-date', [ApiController::class, 'filterSchoolsByDateForDiocesanAdmin']);
             Route::get('/diocesan-admin/students', [ApiController::class, 'getStudentsUnderDiocese']);
-            Route::get( '/diocesan-admin/schools/learner-statistics',[ApiController::class, 'diocesanSchoolLearnerStatistics']);
+            Route::get('/diocesan-admin/schools/learner-statistics', [ApiController::class, 'diocesanSchoolLearnerStatistics']);
 
 
             Route::get('/diocesan-admin/schools', [ApiController::class, 'getSchoolsUnderDiocese']);
@@ -114,31 +119,52 @@ Route::prefix('v1')->group(function () {
             Route::get('/education-secretary/{id}', [ApiController::class, 'getEducationSecretaryById']);
             Route::get('/education-secretary-id', [ApiController::class, 'getEducationSecretary']);
 
-        });
+            // School registration approval
+Route::get('/diocesan-admin/schools/pending',[ApiController::class, 'getPendingSchools']);
+Route::patch('/diocesan-admin/schools/{schoolId}/approve',[ApiController::class, 'approveSchool']);
+Route::patch('/diocesan-admin/schools/{schoolId}/reject',[ApiController::class, 'rejectSchool']);});
 
-        // School Admin.
+
+        // School Admin
         Route::middleware(['role:school_admin'])->group(function () {
+
+            // Profile routes: accessible to pending and approved schools
             Route::get('/user/school-admin', [ApiController::class, 'getAuthenticatedSchoolAdmin']);
             Route::post('/schools/update', [ApiController::class, 'updateSchool']);
-            Route::get('/school-admin/dashboard', [ApiController::class, 'getSchoolAdminDashboard']);
-            Route::post('/create/learners', [ApiController::class, 'createLearners']);
-             Route::post('/school/learners/bulk', [ApiController::class, 'createBulkLearners']);
-            Route::get('/school/learners/statistics', [ApiController::class, 'learnerStatistics']);
-            Route::post('/create/terms', [ApiController::class, 'createTerm']);
-            Route::get('/school/learners', [ApiController::class, 'getLearnersForSchool']);
-            Route::get('/school/terms', [ApiController::class, 'getTermsForSchool']);
-            Route::get('/school-admin/students', [ApiController::class, 'filterStudentsForSchool']);
-            Route::get('/school-admin/students/lga-filter', [ApiController::class, 'filterStudentsForSchoolLga']);
-            Route::get('/school-admin/students/date-filter', [ApiController::class, 'filterStudentsForSchoolDate']);
-            Route::get('/learners/class-filter', [ApiController::class, 'filterLearnersByClass']);
-            Route::get('/school/learners/{learnerId}', [ApiController::class, 'showLearner']);
-            Route::post('/school/learners/{learnerId}/update', [ApiController::class, 'updateLearner']);
-            Route::delete('/school/learners/{learnerId}/delete', [ApiController::class, 'deleteLearner']);
-            Route::post('/school/learners/{learnerId}/reset-password', [ApiController::class, 'resetLearnerPassword']);
-            Route::get('/learners/{id}', [ApiController::class, 'getSingleLearner']);
-            Route::put('/update/term/{id}', [ApiController::class, 'updateTerm']);
-            Route::get('/terms/{id}', [ApiController::class, 'getTermById']);
+
+            // All other school routes require diocesan approval
+            Route::middleware(['school.approved'])->group(function () {
+
+                Route::get('/school-admin/dashboard', [ApiController::class, 'getSchoolAdminDashboard']);
+
+                Route::post('/create/learners', [ApiController::class, 'createLearners']);
+                Route::post('/school/learners/bulk', [ApiController::class, 'createBulkLearners']);
+
+                Route::get('/school/learners/statistics', [ApiController::class, 'learnerStatistics']);
+
+                Route::post('/create/terms', [ApiController::class, 'createTerm']);
+
+                Route::get('/school/learners', [ApiController::class, 'getLearnersForSchool']);
+                Route::get('/school/terms', [ApiController::class, 'getTermsForSchool']);
+
+                Route::get('/school-admin/students', [ApiController::class, 'filterStudentsForSchool']);
+                Route::get('/school-admin/students/lga-filter', [ApiController::class, 'filterStudentsForSchoolLga']);
+                Route::get('/school-admin/students/date-filter', [ApiController::class, 'filterStudentsForSchoolDate']);
+
+                Route::get('/learners/class-filter', [ApiController::class, 'filterLearnersByClass']);
+
+                Route::get('/school/learners/{learnerId}', [ApiController::class, 'showLearner']);
+                Route::post('/school/learners/{learnerId}/update', [ApiController::class, 'updateLearner']);
+                Route::delete('/school/learners/{learnerId}/delete', [ApiController::class, 'deleteLearner']);
+                Route::post('/school/learners/{learnerId}/reset-password', [ApiController::class, 'resetLearnerPassword']);
+
+                Route::get('/learners/{id}', [ApiController::class, 'getSingleLearner']);
+
+                Route::put('/update/term/{id}', [ApiController::class, 'updateTerm']);
+                Route::get('/terms/{id}', [ApiController::class, 'getTermById']);
+            });
         });
+
 
         // Learners
         Route::middleware(['role:learner'])->group(function () {
@@ -147,7 +173,5 @@ Route::prefix('v1')->group(function () {
             Route::get('/learner/profile/dashboard', [ApiController::class, 'getLearnerProfile']);
             Route::post('/learner/logout', [ApiController::class, 'learnerLogout']);
         });
-
     });
 });
-

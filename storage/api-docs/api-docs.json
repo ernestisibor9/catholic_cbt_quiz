@@ -840,12 +840,12 @@
                                     "latitude": {
                                         "type": "number",
                                         "format": "float",
-                                        "example": 6.5244
+                                        "example": 6.5243999999999999772626324556767940521240234375
                                     },
                                     "longitude": {
                                         "type": "number",
                                         "format": "float",
-                                        "example": 3.3792
+                                        "example": 3.37919999999999998152588887023739516735076904296875
                                     },
                                     "address": {
                                         "type": "string",
@@ -2088,12 +2088,12 @@
                                     "latitude": {
                                         "type": "number",
                                         "format": "float",
-                                        "example": 6.5244
+                                        "example": 6.5243999999999999772626324556767940521240234375
                                     },
                                     "longitude": {
                                         "type": "number",
                                         "format": "float",
-                                        "example": 3.3792
+                                        "example": 3.37919999999999998152588887023739516735076904296875
                                     },
                                     "address": {
                                         "type": "string",
@@ -9578,6 +9578,1930 @@
                                 }
                             }
                         }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/super-admin/dioceses/{dioceseId}/schools/learner-statistics": {
+            "get": {
+                "tags": [
+                    "Api"
+                ],
+                "summary": "Get learner gender statistics per school under a diocese",
+                "description": "Allows a Super Admin to retrieve the total number of boys, girls, and total learners for each school under a specific diocese.",
+                "operationId": "dioceseSchoolLearnerStatistics",
+                "parameters": [
+                    {
+                        "name": "dioceseId",
+                        "in": "path",
+                        "description": "ID of the diocese",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "example": 5
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Learner statistics grouped by school",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "diocese_id": {
+                                            "type": "integer",
+                                            "example": 5
+                                        },
+                                        "schools": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "example": 4
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "AVE MARIA COLLEGE"
+                                                    },
+                                                    "boys": {
+                                                        "type": "integer",
+                                                        "example": 23
+                                                    },
+                                                    "girls": {
+                                                        "type": "integer",
+                                                        "example": 20
+                                                    },
+                                                    "total": {
+                                                        "type": "integer",
+                                                        "example": 43
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Unauthorized"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden – Super Admin access only",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Forbidden. Super admin only."
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/super-admin/dioceses/schools/learner-statistics": {
+            "get": {
+                "tags": [
+                    "Api"
+                ],
+                "summary": "Get learner gender statistics for all schools under all dioceses",
+                "description": "Allows a Super Admin to retrieve total number of boys, girls, and overall learners for every school across all dioceses.",
+                "operationId": "allDiocesesSchoolLearnerStatistics",
+                "responses": {
+                    "200": {
+                        "description": "Learner statistics grouped by diocese and school",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "diocese_id": {
+                                                        "type": "integer",
+                                                        "example": 5
+                                                    },
+                                                    "diocese_name": {
+                                                        "type": "string",
+                                                        "example": "Diocese of Idah"
+                                                    },
+                                                    "schools": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer",
+                                                                    "example": 4
+                                                                },
+                                                                "name": {
+                                                                    "type": "string",
+                                                                    "example": "AVE MARIA COLLEGE"
+                                                                },
+                                                                "boys": {
+                                                                    "type": "integer",
+                                                                    "example": 23
+                                                                },
+                                                                "girls": {
+                                                                    "type": "integer",
+                                                                    "example": 20
+                                                                },
+                                                                "total": {
+                                                                    "type": "integer",
+                                                                    "example": 43
+                                                                }
+                                                            },
+                                                            "type": "object"
+                                                        }
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Unauthorized"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden – Super Admin access only",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Forbidden. Super admin only."
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/diocesan-admin/schools/learner-statistics": {
+            "get": {
+                "tags": [
+                    "Diocese"
+                ],
+                "summary": "Get learner gender statistics per school under diocesan admin’s diocese",
+                "description": "Allows a diocesan admin to retrieve the total number of boys (male), girls (female), and overall learners for each school under their assigned diocese.",
+                "operationId": "diocesanSchoolLearnerStatistics",
+                "responses": {
+                    "200": {
+                        "description": "Learner statistics per school under the diocesan admin’s diocese",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "diocese_id": {
+                                            "type": "integer",
+                                            "example": 5
+                                        },
+                                        "schools": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "example": 4
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "AVE MARIA COLLEGE"
+                                                    },
+                                                    "boys": {
+                                                        "type": "integer",
+                                                        "example": 23
+                                                    },
+                                                    "girls": {
+                                                        "type": "integer",
+                                                        "example": 20
+                                                    },
+                                                    "total": {
+                                                        "type": "integer",
+                                                        "example": 43
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Unauthorized"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden – diocesan admin only or no diocese linked",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Forbidden. Diocesan admin only."
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/school/learners/bulk": {
+            "post": {
+                "tags": [
+                    "School"
+                ],
+                "summary": "Bulk register learners",
+                "description": "Allows a school admin to register multiple learners at once. Registration is only allowed when an active session and active term exist.",
+                "operationId": "createBulkLearners",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "learners"
+                                ],
+                                "properties": {
+                                    "learners": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "surname",
+                                                "first_name",
+                                                "dob",
+                                                "gender",
+                                                "present_class"
+                                            ],
+                                            "properties": {
+                                                "surname": {
+                                                    "type": "string",
+                                                    "example": "Adebayo"
+                                                },
+                                                "first_name": {
+                                                    "type": "string",
+                                                    "example": "Samuel"
+                                                },
+                                                "middle_name": {
+                                                    "type": "string",
+                                                    "example": "Olu"
+                                                },
+                                                "dob": {
+                                                    "type": "string",
+                                                    "format": "date",
+                                                    "example": "2012-05-14"
+                                                },
+                                                "gender": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "male",
+                                                        "female"
+                                                    ],
+                                                    "example": "male"
+                                                },
+                                                "religion": {
+                                                    "type": "string",
+                                                    "example": "Christianity"
+                                                },
+                                                "residential_address": {
+                                                    "type": "string",
+                                                    "example": "No 12 School Road"
+                                                },
+                                                "state_of_origin": {
+                                                    "type": "string",
+                                                    "example": "Lagos"
+                                                },
+                                                "lga_of_origin": {
+                                                    "type": "string",
+                                                    "example": "Ikeja"
+                                                },
+                                                "previous_class": {
+                                                    "type": "string",
+                                                    "example": "Primary 6"
+                                                },
+                                                "present_class": {
+                                                    "type": "string",
+                                                    "example": "JSS1"
+                                                },
+                                                "nin": {
+                                                    "type": "string",
+                                                    "example": "12345678901"
+                                                },
+                                                "parent_name": {
+                                                    "type": "string",
+                                                    "example": "Mr Adebayo"
+                                                },
+                                                "parent_relationship": {
+                                                    "type": "string",
+                                                    "example": "Father"
+                                                },
+                                                "parent_phone": {
+                                                    "type": "string",
+                                                    "example": "08012345678"
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "minItems": 1
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Bulk learner registration successful",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Bulk learner registration completed"
+                                        },
+                                        "total_created": {
+                                            "type": "integer",
+                                            "example": 2
+                                        },
+                                        "learners": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "learner_id": {
+                                                        "type": "integer",
+                                                        "example": 15
+                                                    },
+                                                    "login_id": {
+                                                        "type": "string",
+                                                        "example": "CSN/ABU/AVE/0005"
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        },
+                                        "session": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 2
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "example": "2025/2026"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "example": "active"
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "term": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 3
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "example": "First Term"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "example": "active"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "No school linked to this account"
+                    },
+                    "422": {
+                        "description": "Registration closed due to inactive session or term"
+                    },
+                    "500": {
+                        "description": "Bulk learner registration failed"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/get/all/dioceses/form": {
+            "get": {
+                "tags": [
+                    "Api"
+                ],
+                "summary": "Get all dioceses",
+                "description": "Retrieve a list of all dioceses with their ID, name, province, and state. This endpoint is public and intended for populating the diocese dropdown.",
+                "operationId": "getAllDiocesesFormDropdown",
+                "responses": {
+                    "200": {
+                        "description": "Dioceses retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Dioceses retrieved successfully."
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "example": 2
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "Catholic Diocese of Lagos"
+                                                    },
+                                                    "province": {
+                                                        "type": "string",
+                                                        "example": "Lagos Province 2",
+                                                        "nullable": true
+                                                    },
+                                                    "state": {
+                                                        "type": "string",
+                                                        "example": "Lagos",
+                                                        "nullable": true
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/public/statistics": {
+            "get": {
+                "tags": [
+                    "Api"
+                ],
+                "summary": "Get platform-wide school and learner statistics",
+                "description": "Public endpoint that retrieves the total number of registered schools, total learners, male learners, and female learners across the entire platform. No authentication is required.",
+                "operationId": "publicSchoolLearnerStats",
+                "responses": {
+                    "200": {
+                        "description": "Platform statistics retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Platform statistics retrieved successfully."
+                                        },
+                                        "overall_totals": {
+                                            "properties": {
+                                                "total_schools": {
+                                                    "type": "integer",
+                                                    "example": 150
+                                                },
+                                                "total_learners": {
+                                                    "type": "integer",
+                                                    "example": 25000
+                                                },
+                                                "boys": {
+                                                    "type": "integer",
+                                                    "example": 13000
+                                                },
+                                                "girls": {
+                                                    "type": "integer",
+                                                    "example": 12000
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Server Error"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/public/schools": {
+            "get": {
+                "tags": [
+                    "Api"
+                ],
+                "summary": "Get public school directory",
+                "description": "Retrieves a paginated list of schools across the platform. Supports searching by school name, diocese name or state, and filtering by province, diocese and class category. No authentication is required.",
+                "operationId": "getPublicSchools",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Search by school name, diocese name or state",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "AVE MARIA"
+                        }
+                    },
+                    {
+                        "name": "province_id",
+                        "in": "query",
+                        "description": "Filter schools by province ID",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 6
+                        }
+                    },
+                    {
+                        "name": "diocese_id",
+                        "in": "query",
+                        "description": "Filter schools by diocese ID",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 5
+                        }
+                    },
+                    {
+                        "name": "class_category",
+                        "in": "query",
+                        "description": "Filter schools by class category",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "Nursery",
+                                "Primary",
+                                "JSS",
+                                "SSS"
+                            ],
+                            "example": "Primary"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Number of schools to return per page (minimum 1, maximum 100; default 12)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Pagination page number",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "example": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Schools retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Schools retrieved successfully."
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer",
+                                                                "example": 4
+                                                            },
+                                                            "diocese_id": {
+                                                                "type": "integer",
+                                                                "example": 5
+                                                            },
+                                                            "province_id": {
+                                                                "type": "integer",
+                                                                "example": 6
+                                                            },
+                                                            "name": {
+                                                                "type": "string",
+                                                                "example": "AVE MARIA COLLEGE"
+                                                            },
+                                                            "email": {
+                                                                "type": "string",
+                                                                "format": "email",
+                                                                "example": "avemaria@test.com"
+                                                            },
+                                                            "state": {
+                                                                "type": "string",
+                                                                "example": "Anambra"
+                                                            },
+                                                            "lga": {
+                                                                "type": "string",
+                                                                "example": "Njikoka"
+                                                            },
+                                                            "address": {
+                                                                "type": "string",
+                                                                "example": "School Road, Njikoka",
+                                                                "nullable": true
+                                                            },
+                                                            "contact_number": {
+                                                                "type": "string",
+                                                                "example": "09088122344",
+                                                                "nullable": true
+                                                            },
+                                                            "latitude": {
+                                                                "type": "number",
+                                                                "format": "float",
+                                                                "example": 6.553200000000000358113538823090493679046630859375,
+                                                                "nullable": true
+                                                            },
+                                                            "longitude": {
+                                                                "type": "number",
+                                                                "format": "float",
+                                                                "example": 7.012299999999999755573298898525536060333251953125,
+                                                                "nullable": true
+                                                            },
+                                                            "class_categories": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                },
+                                                                "example": [
+                                                                    "Primary 1",
+                                                                    "Primary 2",
+                                                                    "JSS1"
+                                                                ]
+                                                            },
+                                                            "subjects_offered": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                },
+                                                                "example": [
+                                                                    "English",
+                                                                    "Mathematics",
+                                                                    "Basic Science"
+                                                                ]
+                                                            },
+                                                            "logo": {
+                                                                "type": "string",
+                                                                "example": "uploads/school/school-logo.png",
+                                                                "nullable": true
+                                                            },
+                                                            "latest_news": {
+                                                                "type": "string",
+                                                                "example": "School registration is now open.",
+                                                                "nullable": true
+                                                            },
+                                                            "diocese": {
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer",
+                                                                        "example": 5
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string",
+                                                                        "example": "DIOCESE OF GBOKO"
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            },
+                                                            "province": {
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer",
+                                                                        "example": 6
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string",
+                                                                        "example": "ABUJA ECCLESIASTICAL PROVINCE"
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                },
+                                                "first_page_url": {
+                                                    "type": "string",
+                                                    "example": "https://example.com/api/v1/public/schools?page=1"
+                                                },
+                                                "from": {
+                                                    "type": "integer",
+                                                    "example": 1,
+                                                    "nullable": true
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "example": 5
+                                                },
+                                                "last_page_url": {
+                                                    "type": "string",
+                                                    "example": "https://example.com/api/v1/public/schools?page=5"
+                                                },
+                                                "next_page_url": {
+                                                    "type": "string",
+                                                    "example": "https://example.com/api/v1/public/schools?page=2",
+                                                    "nullable": true
+                                                },
+                                                "path": {
+                                                    "type": "string",
+                                                    "example": "https://example.com/api/v1/public/schools"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "example": 12
+                                                },
+                                                "prev_page_url": {
+                                                    "type": "string",
+                                                    "example": null,
+                                                    "nullable": true
+                                                },
+                                                "to": {
+                                                    "type": "integer",
+                                                    "example": 12,
+                                                    "nullable": true
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "example": 60
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "The selected province id is invalid."
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "example": {
+                                                "province_id": [
+                                                    "The selected province id is invalid."
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Server Error"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/public/schools/{id}": {
+            "get": {
+                "tags": [
+                    "Api"
+                ],
+                "summary": "Get public details of a single school",
+                "description": "Retrieves the public profile of a school, including its contact information, location, class categories, subjects offered, latest news, diocese and province details. No authentication is required.",
+                "operationId": "getPublicSingleSchool",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "ID of the school",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "example": 4
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "School retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "School retrieved successfully."
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 4
+                                                },
+                                                "diocese_id": {
+                                                    "type": "integer",
+                                                    "example": 5
+                                                },
+                                                "province_id": {
+                                                    "type": "integer",
+                                                    "example": 6
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "example": "AVE MARIA COLLEGE"
+                                                },
+                                                "email": {
+                                                    "type": "string",
+                                                    "format": "email",
+                                                    "example": "avemaria@test.com"
+                                                },
+                                                "state": {
+                                                    "type": "string",
+                                                    "example": "Anambra"
+                                                },
+                                                "lga": {
+                                                    "type": "string",
+                                                    "example": "Njikoka"
+                                                },
+                                                "address": {
+                                                    "type": "string",
+                                                    "example": "School Road, Njikoka",
+                                                    "nullable": true
+                                                },
+                                                "contact_number": {
+                                                    "type": "string",
+                                                    "example": "09088122344",
+                                                    "nullable": true
+                                                },
+                                                "latitude": {
+                                                    "type": "number",
+                                                    "format": "float",
+                                                    "example": 6.553200000000000358113538823090493679046630859375,
+                                                    "nullable": true
+                                                },
+                                                "longitude": {
+                                                    "type": "number",
+                                                    "format": "float",
+                                                    "example": 7.012299999999999755573298898525536060333251953125,
+                                                    "nullable": true
+                                                },
+                                                "class_categories": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "example": [
+                                                        "Primary 1",
+                                                        "Primary 2",
+                                                        "Primary 3",
+                                                        "JSS1"
+                                                    ]
+                                                },
+                                                "subjects_offered": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "example": [
+                                                        "English",
+                                                        "Mathematics",
+                                                        "Agricultural Science"
+                                                    ]
+                                                },
+                                                "logo": {
+                                                    "type": "string",
+                                                    "example": "uploads/school/school-logo.png",
+                                                    "nullable": true
+                                                },
+                                                "latest_news": {
+                                                    "type": "string",
+                                                    "example": "School registration is now open.",
+                                                    "nullable": true
+                                                },
+                                                "created_at": {
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "example": "2026-02-17T12:51:19.000000Z"
+                                                },
+                                                "diocese": {
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer",
+                                                            "example": 5
+                                                        },
+                                                        "name": {
+                                                            "type": "string",
+                                                            "example": "DIOCESE OF GBOKO"
+                                                        },
+                                                        "province_id": {
+                                                            "type": "integer",
+                                                            "example": 6
+                                                        },
+                                                        "state": {
+                                                            "type": "string",
+                                                            "example": "FCT"
+                                                        },
+                                                        "lga": {
+                                                            "type": "string",
+                                                            "example": "Municipal Area Council"
+                                                        },
+                                                        "address": {
+                                                            "type": "string",
+                                                            "example": "L. Gboko Crescent Wuse 2",
+                                                            "nullable": true
+                                                        },
+                                                        "contact_number": {
+                                                            "type": "string",
+                                                            "example": "09088122344",
+                                                            "nullable": true
+                                                        }
+                                                    },
+                                                    "type": "object"
+                                                },
+                                                "province": {
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer",
+                                                            "example": 6
+                                                        },
+                                                        "name": {
+                                                            "type": "string",
+                                                            "example": "ABUJA ECCLESIASTICAL PROVINCE"
+                                                        }
+                                                    },
+                                                    "type": "object"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "School not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": false
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "School not found."
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Server Error"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/public/schools/register": {
+            "post": {
+                "tags": [
+                    "Api"
+                ],
+                "summary": "Register a new school",
+                "description": "Allows a school to register itself and automatically creates a school administrator account. The school name is converted to uppercase. The school account is created with pending approval status and requires approval from the selected diocese before accessing the full platform. No authentication is required.",
+                "operationId": "registerSchool",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name",
+                                    "email",
+                                    "password",
+                                    "password_confirmation",
+                                    "province_id",
+                                    "state",
+                                    "lga",
+                                    "diocese_id"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "description": "School name. Automatically converted to uppercase.",
+                                        "type": "string",
+                                        "example": "St. Joseph Catholic School"
+                                    },
+                                    "email": {
+                                        "description": "School email address. Must not already exist in the schools or users table.",
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "stjoseph@school.com"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password",
+                                        "minLength": 8,
+                                        "example": "SecurePassword123"
+                                    },
+                                    "password_confirmation": {
+                                        "description": "Must match the password.",
+                                        "type": "string",
+                                        "format": "password",
+                                        "example": "SecurePassword123"
+                                    },
+                                    "province_id": {
+                                        "type": "integer",
+                                        "example": 6
+                                    },
+                                    "state": {
+                                        "type": "string",
+                                        "example": "Anambra"
+                                    },
+                                    "lga": {
+                                        "type": "string",
+                                        "example": "Njikoka"
+                                    },
+                                    "diocese_id": {
+                                        "description": "Must belong to the selected province.",
+                                        "type": "integer",
+                                        "example": 5
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "School registration submitted successfully. Awaiting diocesan approval.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "School registration submitted successfully. Your account is awaiting approval from your diocese."
+                                        },
+                                        "school": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 10
+                                                },
+                                                "diocese_id": {
+                                                    "type": "integer",
+                                                    "example": 5
+                                                },
+                                                "province_id": {
+                                                    "type": "integer",
+                                                    "example": 6
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "example": "ST. JOSEPH CATHOLIC SCHOOL"
+                                                },
+                                                "email": {
+                                                    "type": "string",
+                                                    "example": "stjoseph@school.com"
+                                                },
+                                                "state": {
+                                                    "type": "string",
+                                                    "example": "Anambra"
+                                                },
+                                                "lga": {
+                                                    "type": "string",
+                                                    "example": "Njikoka"
+                                                },
+                                                "approval_status": {
+                                                    "description": "Newly registered schools are pending diocesan approval.",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pending",
+                                                        "approved",
+                                                        "rejected"
+                                                    ],
+                                                    "example": "pending"
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "school_admin": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 25
+                                                },
+                                                "email": {
+                                                    "type": "string",
+                                                    "example": "stjoseph@school.com"
+                                                },
+                                                "role": {
+                                                    "type": "string",
+                                                    "example": "school_admin"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Email address already registered.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "boolean",
+                                            "example": false
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "This email address is already registered. Please use another email address or log in."
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error or selected diocese does not belong to the selected province.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "The selected diocese does not belong to the selected province."
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "example": {
+                                                "email": [
+                                                    "The email must be a valid email address."
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/diocesan-admin/schools/pending": {
+            "get": {
+                "tags": [
+                    "Diocese"
+                ],
+                "summary": "Get Pending School Registrations",
+                "description": "Retrieve all pending school registrations belonging to the logged-in diocesan admin's diocese. Results are paginated, with 20 schools per page. Requires JWT authentication.",
+                "operationId": "e34f359b1750e51f87725406b09f0523",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page number for pagination",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "example": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pending school registrations retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "success"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Pending school registrations retrieved successfully"
+                                        },
+                                        "schools": {
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer",
+                                                                "example": 7
+                                                            },
+                                                            "diocese_id": {
+                                                                "type": "integer",
+                                                                "example": 5
+                                                            },
+                                                            "province_id": {
+                                                                "type": "integer",
+                                                                "example": 6
+                                                            },
+                                                            "name": {
+                                                                "type": "string",
+                                                                "example": "ST. GREGORY CATHOLIC SCHOOL"
+                                                            },
+                                                            "email": {
+                                                                "type": "string",
+                                                                "example": "stgregory@school.com"
+                                                            },
+                                                            "state": {
+                                                                "type": "string",
+                                                                "example": "Lagos"
+                                                            },
+                                                            "lga": {
+                                                                "type": "string",
+                                                                "example": "Ikoyi"
+                                                            },
+                                                            "approval_status": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "pending"
+                                                                ],
+                                                                "example": "pending"
+                                                            },
+                                                            "rejection_reason": {
+                                                                "type": "string",
+                                                                "example": null,
+                                                                "nullable": true
+                                                            },
+                                                            "reviewed_by": {
+                                                                "type": "integer",
+                                                                "example": null,
+                                                                "nullable": true
+                                                            },
+                                                            "reviewed_at": {
+                                                                "type": "string",
+                                                                "format": "date-time",
+                                                                "example": null,
+                                                                "nullable": true
+                                                            },
+                                                            "created_at": {
+                                                                "type": "string",
+                                                                "format": "date-time",
+                                                                "example": "2026-12-29T05:00:02.000000Z"
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                },
+                                                "first_page_url": {
+                                                    "type": "string",
+                                                    "example": "https://example.com/api/v1/diocesan-admin/schools/pending?page=1"
+                                                },
+                                                "from": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "example": 20
+                                                },
+                                                "to": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "User does not belong to any diocese",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "error"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Logged-in user does not belong to any diocese"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/diocesan-admin/schools/{schoolId}/approve": {
+            "patch": {
+                "tags": [
+                    "Diocese"
+                ],
+                "summary": "Approve School Registration",
+                "description": "Approve a pending school registration belonging to the logged-in diocesan admin's diocese. Records the approving user and approval date. Only pending schools can be approved. Requires JWT authentication.",
+                "operationId": "3b24530568f5c544f7baa43577ea7240",
+                "parameters": [
+                    {
+                        "name": "schoolId",
+                        "in": "path",
+                        "description": "ID of the school to approve",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "School registration approved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "success"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "School registration approved successfully"
+                                        },
+                                        "school": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 7
+                                                },
+                                                "diocese_id": {
+                                                    "type": "integer",
+                                                    "example": 5
+                                                },
+                                                "province_id": {
+                                                    "type": "integer",
+                                                    "example": 6
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "example": "ST. GREGORY CATHOLIC SCHOOL"
+                                                },
+                                                "email": {
+                                                    "type": "string",
+                                                    "example": "stgregory@school.com"
+                                                },
+                                                "state": {
+                                                    "type": "string",
+                                                    "example": "Lagos"
+                                                },
+                                                "lga": {
+                                                    "type": "string",
+                                                    "example": "Ikoyi"
+                                                },
+                                                "approval_status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "approved"
+                                                    ],
+                                                    "example": "approved"
+                                                },
+                                                "rejection_reason": {
+                                                    "type": "string",
+                                                    "example": null,
+                                                    "nullable": true
+                                                },
+                                                "reviewed_by": {
+                                                    "type": "integer",
+                                                    "example": 3
+                                                },
+                                                "reviewed_at": {
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "example": "2026-12-29T06:30:00.000000Z"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "User does not belong to any diocese",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "error"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Logged-in user does not belong to any diocese"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "School not found in the logged-in admin's diocese",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "error"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "School not found in your diocese"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "School registration is not pending",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "error"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Only pending school registrations can be approved"
+                                        },
+                                        "approval_status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "approved",
+                                                "rejected"
+                                            ],
+                                            "example": "approved"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/diocesan-admin/schools/{schoolId}/reject": {
+            "patch": {
+                "tags": [
+                    "Diocese"
+                ],
+                "summary": "Reject School Registration",
+                "description": "Reject a pending school registration belonging to the logged-in diocesan admin's diocese. A rejection reason is required. Records the rejecting user and rejection date. Only pending schools can be rejected. Requires JWT authentication.",
+                "operationId": "ac91c1360cb4b4bfa0278c4444eb2bc5",
+                "parameters": [
+                    {
+                        "name": "schoolId",
+                        "in": "path",
+                        "description": "ID of the school to reject",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "example": 7
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "rejection_reason"
+                                ],
+                                "properties": {
+                                    "rejection_reason": {
+                                        "type": "string",
+                                        "maxLength": 1000,
+                                        "minLength": 5,
+                                        "example": "Please provide a valid school address and resubmit your registration."
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "School registration rejected successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "success"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "School registration rejected successfully"
+                                        },
+                                        "school": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 7
+                                                },
+                                                "diocese_id": {
+                                                    "type": "integer",
+                                                    "example": 5
+                                                },
+                                                "province_id": {
+                                                    "type": "integer",
+                                                    "example": 6
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "example": "ST. GREGORY CATHOLIC SCHOOL"
+                                                },
+                                                "email": {
+                                                    "type": "string",
+                                                    "example": "stgregory@school.com"
+                                                },
+                                                "state": {
+                                                    "type": "string",
+                                                    "example": "Lagos"
+                                                },
+                                                "lga": {
+                                                    "type": "string",
+                                                    "example": "Ikoyi"
+                                                },
+                                                "approval_status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "rejected"
+                                                    ],
+                                                    "example": "rejected"
+                                                },
+                                                "rejection_reason": {
+                                                    "type": "string",
+                                                    "example": "Please provide a valid school address and resubmit your registration."
+                                                },
+                                                "reviewed_by": {
+                                                    "type": "integer",
+                                                    "example": 3
+                                                },
+                                                "reviewed_at": {
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "example": "2026-12-29T06:30:00.000000Z"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "User does not belong to any diocese",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "error"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Logged-in user does not belong to any diocese"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "School not found in the logged-in admin's diocese",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "error"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "School not found in your diocese"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "School registration is not pending",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "error"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Only pending school registrations can be rejected"
+                                        },
+                                        "approval_status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "approved",
+                                                "rejected"
+                                            ],
+                                            "example": "rejected"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error - rejection reason is required and must be between 5 and 1000 characters",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "The rejection reason field is required."
+                                        },
+                                        "errors": {
+                                            "properties": {
+                                                "rejection_reason": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "example": "The rejection reason field is required."
+                                                    }
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated"
                     }
                 },
                 "security": [

@@ -24,6 +24,10 @@ class School extends Model
         'subjects_offered',
         'logo',
         'latest_news',
+        'approval_status',
+        'rejection_reason',
+        'reviewed_by',
+        'reviewed_at',
     ];
 
     protected $casts = [
@@ -37,7 +41,7 @@ class School extends Model
         return $this->belongsTo(Diocese::class);
     }
 
-        // School ➜ Province
+    // School ➜ Province
     public function province()
     {
         return $this->belongsTo(Province::class);
