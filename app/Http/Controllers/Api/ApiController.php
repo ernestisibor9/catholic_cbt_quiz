@@ -10875,4 +10875,141 @@ class ApiController extends Controller
             'school' => $school->fresh()
         ]);
     }
+
+
+
+
+    /**
+     * @OA\Delete(
+     *     path="/api/v1/delete/term/{id}",
+     *     tags={"School"},
+     *     summary="Delete an academic term",
+     *     description="Deletes an academic term belonging to the authenticated school admin's school. Only school administrators can delete terms, and a school administrator cannot delete a term belonging to another school.",
+     *     security={{"bearerAuth":{}}},
+     *
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         required=true,
+     *         description="ID of the term to delete",
+     *         @OA\Schema(type="integer", example=3)
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=200,
+     *         description="Term deleted successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=true
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Term deleted successfully."
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthorized",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=false
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Unauthorized"
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=403,
+     *         description="Forbidden - School admin access only or no school linked to account",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=false
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Forbidden. School admin access only."
+     *             )
+     *         )
+     *     ),
+     *
+     *     @OA\Response(
+     *         response=404,
+     *         description="Term not found in the authenticated school",
+     *         @OA\JsonContent(
+     *             @OA\Property(
+     *                 property="status",
+     *                 type="boolean",
+     *                 example=false
+     *             ),
+     *             @OA\Property(
+     *                 property="message",
+     *                 type="string",
+     *                 example="Term not found in your school."
+     *             )
+     *         )
+     *     )
+     * )
+     */
+
+    public function deleteTerm($id)
+    {
+        $user = auth('api')->user();
+
+        if (!$user) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Unauthorized'
+            ], 401);
+        }
+
+        // Only school admin can delete terms
+        if ($user->role !== 'school_admin') {
+            return response()->json([
+                'status' => false,
+                'message' => 'Forbidden. School admin access only.'
+            ], 403);
+        }
+
+        // Ensure the school admin has an associated school
+        if (!$user->school_id) {
+            return response()->json([
+                'status' => false,
+                'message' => 'No school linked to this account.'
+            ], 403);
+        }
+
+        // Find term belonging to this school
+        $term = Term::where('id', $id)
+            ->where('school_id', $user->school_id)
+            ->first();
+
+        if (!$term) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Term not found in your school.'
+            ], 404);
+        }
+
+        // Delete term
+        $term->delete();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Term deleted successfully.'
+        ], 200);
+    }
 }

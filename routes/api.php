@@ -144,6 +144,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/school/learners/statistics', [ApiController::class, 'learnerStatistics']);
 
                 Route::post('/create/terms', [ApiController::class, 'createTerm']);
+                Route::delete('/delete/term/{id}', [ApiController::class, 'deleteTerm']);
 
                 Route::get('/school/learners', [ApiController::class, 'getLearnersForSchool']);
                 Route::get('/school/terms', [ApiController::class, 'getTermsForSchool']);
