@@ -5887,7 +5887,6 @@ class ApiController extends Controller
      */
 
 
-
     public function getAllStudents(Request $request)
     {
         $user = auth('api')->user();
@@ -5904,55 +5903,45 @@ class ApiController extends Controller
 
         $perPage = $request->get('per_page', 10);
 
-        $learners = Learner::query()
-            ->join('schools', 'learners.school_id', '=', 'schools.id')
-            ->join('dioceses', 'schools.diocese_id', '=', 'dioceses.id')
-            ->leftJoin('users', function ($join) {
-                $join->on('learners.id', '=', 'users.learner_id')
-                    ->where('users.role', '=', 'learner');
-            })
-            ->leftJoin('sessions', 'learners.session_id', '=', 'sessions.id')
-            ->select(
-                'learners.*',
-                'users.login_id',
-                'schools.name as school_name',
-                'sessions.name as session_name',
-
-                // Diocese details
-                'dioceses.id as diocese_id',
-                'dioceses.name as diocese_name',
-                'dioceses.province_id as diocese_province_id',
-                'dioceses.state as diocese_state',
-                'dioceses.lga as diocese_lga',
-                'dioceses.address as diocese_address',
-                'dioceses.contact_number as diocese_contact_number'
-            )
+        $learners = Learner::with([
+            'school:id,name,diocese_id',
+            'school.diocese:id,name,province_id,state,lga,address,contact_number',
+            'academicSession:id,name',
+            'user:id,learner_id,login_id',
+        ])
 
             // Diocese filters
-            ->when($request->filled('state'), function ($q) use ($request) {
-                $q->where('dioceses.state', $request->state);
-            })
-            ->when($request->filled('lga'), function ($q) use ($request) {
-                $q->where('dioceses.lga', $request->lga);
-            })
-            ->when($request->filled('province'), function ($q) use ($request) {
-                $q->where('dioceses.province', $request->province);
+            ->whereHas('school.diocese', function ($q) use ($request) {
+
+                $q->when($request->filled('state'), function ($query) use ($request) {
+                    $query->where('state', $request->state);
+                });
+
+                $q->when($request->filled('lga'), function ($query) use ($request) {
+                    $query->where('lga', $request->lga);
+                });
+
+                $q->when($request->filled('province'), function ($query) use ($request) {
+                    $query->where('province_id', $request->province);
+                });
             })
 
             // Student full name search
             ->when($request->filled('student_name'), function ($q) use ($request) {
+
                 $name = $request->student_name;
 
                 $q->whereRaw(
-                    "CONCAT_WS(' ', learners.surname, learners.first_name, learners.middle_name) LIKE ?",
+                    "CONCAT_WS(' ', surname, first_name, middle_name) LIKE ?",
                     ["%{$name}%"]
                 );
             })
 
             // Parent name search
             ->when($request->filled('parent_name'), function ($q) use ($request) {
+
                 $q->where(
-                    'learners.parent_name',
+                    'parent_name',
                     'LIKE',
                     '%' . $request->parent_name . '%'
                 );
@@ -5960,38 +5949,55 @@ class ApiController extends Controller
 
             // Date filters
             ->when($request->filled('from'), function ($q) use ($request) {
-                $q->whereDate('learners.created_at', '>=', $request->from);
-            })
-            ->when($request->filled('to'), function ($q) use ($request) {
-                $q->whereDate('learners.created_at', '<=', $request->to);
+                $q->whereDate('created_at', '>=', $request->from);
             })
 
-            ->orderBy('learners.created_at', 'desc')
+            ->when($request->filled('to'), function ($q) use ($request) {
+                $q->whereDate('created_at', '<=', $request->to);
+            })
+
+            ->orderBy('created_at', 'desc')
             ->paginate($perPage);
 
         // Format learner response
         $data = collect($learners->items())->map(function ($learner) {
 
-            $learner = (array) $learner;
+            $learnerData = $learner->toArray();
 
-            // Add school object
-            $learner['school'] = [
-                'id' => $learner['school_id'],
-                'name' => $learner['school_name'],
-            ];
+            // School details
+            $learnerData['school'] = $learner->school ? [
+                'id' => $learner->school->id,
+                'name' => $learner->school->name,
+            ] : null;
 
-            // Add session object
-            $learner['session'] = !empty($learner['session_name'])
-                ? ['name' => $learner['session_name']]
+            // Academic session
+            $learnerData['session'] = $learner->academicSession ? [
+                'name' => $learner->academicSession->name,
+            ] : null;
+
+            // Learner login ID
+            $learnerData['login_id'] = $learner->user
+                ? $learner->user->login_id
                 : null;
 
-            // Remove temporary fields
+            // Diocese details
+            $diocese = $learner->school?->diocese;
+
+            $learnerData['diocese_id'] = $diocese?->id;
+            $learnerData['diocese_name'] = $diocese?->name;
+            $learnerData['diocese_province_id'] = $diocese?->province_id;
+            $learnerData['diocese_state'] = $diocese?->state;
+            $learnerData['diocese_lga'] = $diocese?->lga;
+            $learnerData['diocese_address'] = $diocese?->address;
+            $learnerData['diocese_contact_number'] = $diocese?->contact_number;
+
+            // Remove unnecessary relationship data
             unset(
-                $learner['school_name'],
-                $learner['session_name']
+                $learnerData['user'],
+                $learnerData['academic_session']
             );
 
-            return $learner;
+            return $learnerData;
         });
 
         return response()->json([
