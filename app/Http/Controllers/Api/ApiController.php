@@ -1088,6 +1088,7 @@ class ApiController extends Controller
      */
 
 
+
     public function updateSchool(Request $request)
     {
         $school = auth()->user()->school;
@@ -1098,7 +1099,6 @@ class ApiController extends Controller
             ], 403);
         }
 
-        // Validate arrays properly
         $validated = $request->validate([
             'name' => ['sometimes', 'string', Rule::unique('schools', 'name')->ignore($school->id)],
             'email' => ['sometimes', 'email', Rule::unique('schools', 'email')->ignore($school->id)],
@@ -1109,8 +1109,11 @@ class ApiController extends Controller
             'longitude' => 'nullable|numeric',
             'address' => 'nullable|string',
             'contact_number' => 'nullable|string',
-            'class_categories' => 'nullable|array',
-            'class_categories.*' => 'string',
+
+            // Preserve class names exactly as submitted
+            'class_categories' => 'sometimes|nullable|array',
+            'class_categories.*' => 'required|string',
+
             'subjects_offered' => 'nullable|array',
             'subjects_offered.*' => 'string',
             'latest_news' => 'nullable|string',
@@ -1122,14 +1125,17 @@ class ApiController extends Controller
             if ($school->logo && File::exists(public_path($school->logo))) {
                 File::delete(public_path($school->logo));
             }
+
             $logo = $request->file('logo');
             $fileName = time() . '_' . Str::random(8) . '.' . $logo->getClientOriginalExtension();
+
             $logo->move(public_path('uploads/school'), $fileName);
+
             $validated['logo'] = 'uploads/school/' . $fileName;
         }
 
         $school->update($validated);
-        $school->refresh(); // ensures casted arrays show correctly
+        $school->refresh();
 
         return response()->json([
             'message' => 'School profile updated successfully',
@@ -2058,28 +2064,28 @@ class ApiController extends Controller
 
 
 
-public function getSchoolsAndLearnersForDiocese(Request $request)
-{
-    $user = auth()->user();
+    public function getSchoolsAndLearnersForDiocese(Request $request)
+    {
+        $user = auth()->user();
 
-    if ($user->role !== 'diocesan_admin') {
+        if ($user->role !== 'diocesan_admin') {
+            return response()->json([
+                'message' => 'Unauthorized'
+            ], 403);
+        }
+
+        $perPageSchools = $request->get('per_page_schools', 10);
+
+        // Get diocesan schools with learner counts
+        $schools = School::withCount('learners')
+            ->where('diocese_id', $user->diocese_id)
+            ->paginate($perPageSchools);
+
         return response()->json([
-            'message' => 'Unauthorized'
-        ], 403);
+            'diocese_id' => $user->diocese_id,
+            'schools' => $schools
+        ]);
     }
-
-    $perPageSchools = $request->get('per_page_schools', 10);
-
-    // Get diocesan schools with learner counts
-    $schools = School::withCount('learners')
-        ->where('diocese_id', $user->diocese_id)
-        ->paginate($perPageSchools);
-
-    return response()->json([
-        'diocese_id' => $user->diocese_id,
-        'schools' => $schools
-    ]);
-}
 
 
 
@@ -3170,39 +3176,39 @@ public function getSchoolsAndLearnersForDiocese(Request $request)
     // }
 
 
-public function getSchoolInMyDiocese($schoolId)
-{
-    $user = auth()->user();
+    public function getSchoolInMyDiocese($schoolId)
+    {
+        $user = auth()->user();
 
-    // Ensure diocesan admin is linked to a diocese
-    if (!$user->diocese_id) {
-        return response()->json([
-            'message' => 'No diocese linked to this account'
-        ], 403);
-    }
-
-    // Fetch school only within this diocese
-    // Return only school_admin users
-    $school = School::with([
-        'learners',
-        'users' => function ($query) {
-            $query->where('role', 'school_admin');
+        // Ensure diocesan admin is linked to a diocese
+        if (!$user->diocese_id) {
+            return response()->json([
+                'message' => 'No diocese linked to this account'
+            ], 403);
         }
-    ])
-        ->where('id', $schoolId)
-        ->where('diocese_id', $user->diocese_id)
-        ->first();
 
-    if (!$school) {
+        // Fetch school only within this diocese
+        // Return only school_admin users
+        $school = School::with([
+            'learners',
+            'users' => function ($query) {
+                $query->where('role', 'school_admin');
+            }
+        ])
+            ->where('id', $schoolId)
+            ->where('diocese_id', $user->diocese_id)
+            ->first();
+
+        if (!$school) {
+            return response()->json([
+                'message' => 'School not found in your diocese'
+            ], 404);
+        }
+
         return response()->json([
-            'message' => 'School not found in your diocese'
-        ], 404);
+            'school' => $school
+        ]);
     }
-
-    return response()->json([
-        'school' => $school
-    ]);
-}
 
 
 
@@ -5954,7 +5960,6 @@ public function getSchoolInMyDiocese($schoolId)
 
             ->orderBy('learners.created_at', 'desc')
             ->paginate($perPage);
-
         // Format learner response
         $data = collect($learners->items())->map(function ($learner) {
 
@@ -5962,7 +5967,7 @@ public function getSchoolInMyDiocese($schoolId)
 
             // Add school object
             $learner['school'] = [
-                'id' => $learner['school_id'],
+                'id' => $learner['learner_school_id'],
                 'name' => $learner['school_name'],
             ];
 
@@ -5974,7 +5979,8 @@ public function getSchoolInMyDiocese($schoolId)
             // Remove temporary fields
             unset(
                 $learner['school_name'],
-                $learner['session_name']
+                $learner['session_name'],
+                $learner['learner_school_id']
             );
 
             return $learner;
