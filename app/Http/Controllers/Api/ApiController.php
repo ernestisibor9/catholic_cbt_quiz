@@ -5887,6 +5887,7 @@ class ApiController extends Controller
      */
 
 
+
     public function getAllStudents(Request $request)
     {
         $user = auth('api')->user();
@@ -5896,7 +5897,9 @@ class ApiController extends Controller
         }
 
         if ($user->role !== 'super_admin') {
-            return response()->json(['message' => 'Forbidden. Super admin access only.'], 403);
+            return response()->json([
+                'message' => 'Forbidden. Super admin access only.'
+            ], 403);
         }
 
         $perPage = $request->get('per_page', 10);
@@ -5939,6 +5942,7 @@ class ApiController extends Controller
             // Student full name search
             ->when($request->filled('student_name'), function ($q) use ($request) {
                 $name = $request->student_name;
+
                 $q->whereRaw(
                     "CONCAT_WS(' ', learners.surname, learners.first_name, learners.middle_name) LIKE ?",
                     ["%{$name}%"]
@@ -5947,7 +5951,11 @@ class ApiController extends Controller
 
             // Parent name search
             ->when($request->filled('parent_name'), function ($q) use ($request) {
-                $q->where('learners.parent_name', 'LIKE', '%' . $request->parent_name . '%');
+                $q->where(
+                    'learners.parent_name',
+                    'LIKE',
+                    '%' . $request->parent_name . '%'
+                );
             })
 
             // Date filters
@@ -5960,6 +5968,7 @@ class ApiController extends Controller
 
             ->orderBy('learners.created_at', 'desc')
             ->paginate($perPage);
+
         // Format learner response
         $data = collect($learners->items())->map(function ($learner) {
 
@@ -5967,20 +5976,19 @@ class ApiController extends Controller
 
             // Add school object
             $learner['school'] = [
-                'id' => $learner['learner_school_id'],
+                'id' => $learner['school_id'],
                 'name' => $learner['school_name'],
             ];
 
             // Add session object
-            $learner['session'] = $learner['session_name']
+            $learner['session'] = !empty($learner['session_name'])
                 ? ['name' => $learner['session_name']]
                 : null;
 
             // Remove temporary fields
             unset(
                 $learner['school_name'],
-                $learner['session_name'],
-                $learner['learner_school_id']
+                $learner['session_name']
             );
 
             return $learner;
@@ -5996,6 +6004,7 @@ class ApiController extends Controller
             ]
         ], 200);
     }
+
 
 
 
